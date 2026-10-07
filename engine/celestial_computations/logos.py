@@ -3,7 +3,7 @@ Logos: Mathematical and Astronomical Algorithms
 """
 
 import math
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Tuple, Dict, List, Optional
 from dataclasses import dataclass
 
@@ -53,43 +53,127 @@ class BaziCalculator:
         self.skyfield_available = SKYFIELD_AVAILABLE
         self._solar_calc = SolarTermCalculator()
 
-    def _get_chinese_year(self, year: int, month: int, day: int) -> int:
+    # ── Astronomical solar-term boundary (Meeus solar longitude, UTC+8) ──
+    # Replaces the crude month-table approximation with real sun longitude:
+    # a 节 boundary is the instant the sun reaches the term's ecliptic longitude.
+    # Graceful: any failure falls back to the legacy fixed-date approximation.
+
+    def _solar_longitude_deg(self, jd_utc: float) -> float:
+        """Apparent geocentric solar ecliptic longitude (degrees) via Meeus (Astronomical Algorithms, ch. 25)."""
+        T = (jd_utc - 2451545.0) / 36525.0
+        L0 = (280.46646 + 36000.76983 * T + 0.0003032 * T * T) % 360
+        M = math.radians((357.52911 + 35999.05029 * T - 0.0001537 * T * T) % 360)
+        C = (
+            (1.914602 - 0.004817 * T - 0.000014 * T * T) * math.sin(M)
+            + (0.019993 - 0.000101 * T) * math.sin(2 * M)
+            + 0.000289 * math.sin(3 * M)
+        )
+        true_long = L0 + C
+        omega = math.radians(125.04 - 1934.136 * T)
+        return (true_long - 0.00569 - 0.00478 * math.sin(omega)) % 360
+
+    def _jd_of_term(self, year: int, term_longitude: float) -> Optional[float]:
+        """JDE (UTC) when apparent solar longitude crosses term_longitude in `year`. None on failure.
+
+        Anchors the initial guess at Jan 1 of `year` and steps FORWARD by the
+        wrapped longitude gap, so Newton always converges to this year's
+        crossing (never the previous/next year's nearest one).
+        """
+        try:
+            jd0 = 2451545.0 + (year - 2000) * 365.2425 - 0.5  # ~Jan 1.0 of `year`
+            gap = (term_longitude - self._solar_longitude_deg(jd0)) % 360.0
+            jd = jd0 + gap / 0.98565  # deg per day near Earth
+            for _ in range(60):
+                diff = (term_longitude - self._solar_longitude_deg(jd) + 180) % 360 - 180
+                jd += diff / 0.98565
+                if abs(diff) < 1e-7:
+                    break
+            return jd
+        except Exception:
+            return None
+
+    def _local_jd(self, year: int, month: int, day: int, hour_local: float) -> float:
+        """Julian Day (UT) of a UTC+8 local civil datetime.
+
+        The Fliegel & Van Flandern integer JDN corresponds to noon UT, so
+        JD = JDN - 0.5 + (hour_local - 8) / 24.
+        """
+        a = (14 - month) // 12
+        y = year + 4800 - a
+        m = month + 12 * a - 3
+        jdn = day + (153 * m + 2) // 5 + 365 * y + y // 4 - y // 100 + y // 400 - 32045
+        return jdn - 0.5 + (hour_local - 8.0) / 24.0
+
+    def _solar_lon_at(self, year: int, month: int, day: int, hour_local: float) -> float:
+        """Apparent solar longitude at a UTC+8 local civil datetime."""
+        return self._solar_longitude_deg(self._local_jd(year, month, day, hour_local))
+
+    def _zodiac_month_from_longitude(self, solar_longitude: float) -> int:
+        """Zodiac month (1=寅…12=丑) directly from the sun's ecliptic longitude.
+
+        Each month occupies a 30° sector starting at its opening 中气:
+        寅月 [315°,345°), 卯月 [345°,15°), 辰月 [15°,45°), … 丑月 [285°,315°).
+        """
+        return int(((solar_longitude - 315.0) % 360.0) // 30.0) + 1
+
+    def _term_crossed(self, year: int, month: int, day: int, hour_local: int, term_longitude: float) -> Optional[bool]:
+        """True if the given LOCAL (UTC+8) datetime is at/after the term instant. None on failure."""
+        jde = self._jd_of_term(year, term_longitude)
+        if jde is None:
+            return None
+        # JD -> Unix epoch seconds (JD 2440587.5 == 1970-01-01T00:00:00 UTC)
+        term_epoch_s = (jde - 2440587.5) * 86400.0
+        dt_epoch_s = datetime(year, month, day, hour_local, tzinfo=timezone(timedelta(hours=8))).timestamp()
+        return dt_epoch_s >= term_epoch_s
+
+    def _get_chinese_year(self, year: int, month: int, day: int, hour: int = 12) -> int:
         """Return the Chinese calendar year accounting for 立春 boundary.
 
-        Before 立春 (Start of Spring, ~Feb 4-5), the Chinese year is YEAR - 1.
+        立春 never falls in January, so only January and pre-立春 February days
+        belong to YEAR - 1. February is resolved by true solar longitude;
+        falls back to the fixed-date table on failure.
         """
-        lichun_day = self._LICHUN_OFFSET.get(year, 4)
-        lichun_month = 2  # February
-        if month < lichun_month or (month == lichun_month and day < lichun_day):
+        if month >= 3:
+            return year
+        if month == 1:
             return year - 1
-        return year
+        try:
+            return year if self._solar_lon_at(year, 2, day, hour) >= 315.0 else year - 1
+        except Exception:
+            lichun_day = self._LICHUN_OFFSET.get(year, 4)
+            return year if day >= lichun_day else year - 1
 
-    def _get_solar_month(self, year: int, month: int, day: int) -> int:
+    def _get_solar_month(self, year: int, month: int, day: int, hour: int = 12) -> int:
         """Return the Chinese zodiac month (1=寅) accounting for 节气 boundaries.
 
-        Gregorian months map to zodiac months as:
-          Feb → 1(寅), Mar → 2(卯), Apr → 3(辰), May → 4(巳), Jun → 5(午),
-          Jul → 6(未), Aug → 7(申), Sep → 8(酉), Oct → 9(戌), Nov → 10(亥),
-          Dec → 11(子), Jan → 12(丑)
-
-        BUT: Jan 1-5 is BEFORE 小寒 → still 子月 (11), not 丑月 (12).
+        Astronomical: the zodiac month is the 30° solar-longitude sector the
+        sun currently occupies (寅月 opens at 立春 315°). Hour-accurate and free
+        of year-anchoring edge cases. Falls back to the legacy month-table
+        approximation on any failure.
         """
+        # Legacy approximation (fallback path)
         xiaohan_day = self._XIAOHAN_OFFSET.get(year, 6)
-        # Jan 1-5: pre-小寒 → 子月 (11)
         if month == 1 and day < xiaohan_day:
-            return 11  # 子月
-        # Standard mapping for other dates
-        return (month - 2) % 12 + 1  # Feb→1(寅), Jan→12(丑), etc.
+            legacy = 11  # 子月
+        else:
+            legacy = (month - 2) % 12 + 1  # Feb→1(寅), Jan→12(丑), etc.
+
+        try:
+            return self._zodiac_month_from_longitude(
+                self._solar_lon_at(year, month, day, hour)
+            )
+        except Exception:
+            return legacy
 
     def calculate(self, year: int, month: int, day: int, hour: int = 12):
-        chinese_year = self._get_chinese_year(year, month, day)
-        zodiac_month = self._get_solar_month(year, month, day)
+        chinese_year = self._get_chinese_year(year, month, day, hour)
+        zodiac_month = self._get_solar_month(year, month, day, hour)
 
         year_stem, year_branch = self._calculate_year_pillar(chinese_year)
         month_stem, month_branch = self._calculate_month_pillar_from_zodiac(
             chinese_year, zodiac_month
         )
-        day_stem, day_branch = self._calculate_day_pillar(year, month, day)
+        day_stem, day_branch = self._calculate_day_pillar(year, month, day, hour)
         hour_stem, hour_branch = self._calculate_hour_pillar(day_stem, hour)
 
         return FourPillars(
@@ -129,7 +213,7 @@ class BaziCalculator:
         zodiac_month = self._get_solar_month(year, month, 1)
         return self._calculate_month_pillar_from_zodiac(year, zodiac_month)
     
-    def _calculate_day_pillar(self, year: int, month: int, day: int):
+    def _calculate_day_pillar(self, year: int, month: int, day: int, hour: int = None):
         """
         Calculate day pillar using the standard Gregorian JDN formula.
         Formula: dayIndex = (JDN - 11) % 60, where index 0 = 甲子 (Jia Zi).
@@ -144,6 +228,12 @@ class BaziCalculator:
         y = year + 4800 - a
         m = month + 12 * a - 3
         jdn = day + (153 * m + 2) // 5 + 365 * y + y // 4 - y // 100 + y // 400 - 32045
+
+        # 晚子时 convention (matching mainstream almanacs e.g. cnlunar): the day
+        # pillar rolls over at 23:00 LOCAL, not midnight. 23:00-23:59 belongs to
+        # the NEXT day's pillar (still the same 120-minute 子 branch).
+        if hour is not None and hour >= 23:
+            jdn += 1
 
         day_offset = (jdn - 11) % 60
         return (
