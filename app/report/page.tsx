@@ -1,11 +1,13 @@
 "use client";
 
+import { Suspense } from "react";
+
 import { useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { InterpretationReport } from "@/lib/interpretation/types";
 import ChatInterface from "@/components/ChatInterface";
 
-export default function ReportPage() {
+function ReportPageInner() {
     const searchParams = useSearchParams();
     const router = useRouter();
     const [report, setReport] = useState<InterpretationReport | null>(null);
@@ -275,4 +277,13 @@ function getSeverityBadge(sev: string) {
         case "low": return "bg-indigo-500/10 text-indigo-500 border border-indigo-500/20";
         default: return "bg-slate-500/10 text-slate-500 border border-slate-500/20";
     }
+}
+
+// useSearchParams() must sit under a Suspense boundary or Next 15 fails the static prerender.
+export default function ReportPage() {
+    return (
+        <Suspense fallback={null}>
+            <ReportPageInner />
+        </Suspense>
+    );
 }

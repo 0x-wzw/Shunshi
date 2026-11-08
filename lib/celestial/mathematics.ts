@@ -287,7 +287,7 @@ export function correlationDimension(
 
 export interface PhaseSpacePoint {
     x: number;
-    y: number;
+    y?: number;   // set when embedding ≥ 2
     z?: number;
 }
 

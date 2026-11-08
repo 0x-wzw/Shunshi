@@ -15,7 +15,7 @@ import {
 /**
  * Get element color for styling
  */
-export function getElementColor(element: string): string {
+export function getElementColor(element: string): { bg: string; text: string; border: string; glow: string } {
     const colors: Record<string, { bg: string; text: string; border: string; glow: string }> = {
         wood: { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200", glow: "shadow-emerald-200" },
         fire: { bg: "bg-rose-50", text: "text-rose-700", border: "border-rose-200", glow: "shadow-rose-200" },

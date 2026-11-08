@@ -18,10 +18,10 @@ import { calculateDayPillar, dateToJulianDate } from '@/lib/celestial/time';
  */
 export async function GET(
     request: Request,
-    { params }: { params: { number: string } }
+    { params }: { params: Promise<{ number: string }> }
 ) {
     try {
-        const num = parseInt(params.number);
+        const num = parseInt((await params).number);
         if (isNaN(num) || num < 1 || num > 64) {
             return NextResponse.json(
                 { success: false, error: 'Hexagram number must be 1-64' },
