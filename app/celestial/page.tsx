@@ -1,12 +1,14 @@
 "use client";
 
+import { Suspense } from "react";
+
 import { useSearchParams } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { CelestialDashboard } from '@/components/celestial/CelestialDashboard';
 import { GreatConjunctionCycle } from '@/components/celestial/GreatConjunction';
 import { HexagramDisplay } from '@/components/celestial/CelestialDashboard';
 
-export default function CelestialPage() {
+function CelestialPageInner() {
     const searchParams = useSearchParams();
     const [activeTab, setActiveTab] = useState('dashboard');
     const [hexagramData, setHexagramData] = useState<any>(null);
@@ -151,5 +153,13 @@ export default function CelestialPage() {
                 </div>
             </div>
         </div>
+    );
+}
+// useSearchParams() must sit under a Suspense boundary or Next 15 fails the static prerender.
+export default function CelestialPage() {
+    return (
+        <Suspense fallback={null}>
+            <CelestialPageInner />
+        </Suspense>
     );
 }

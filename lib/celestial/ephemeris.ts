@@ -12,7 +12,7 @@
  * for navigation, conjunction prediction, and celestial event computation.
  */
 
-import { JulianDate, toJulianCenturies, mod360 } from './time';
+import { toJulianCenturies, mod360 } from './time';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // PLANETARY CONSTANTS (VSOP87)
@@ -373,18 +373,25 @@ const ZODIAC_BOUNDARIES = [
     { sign: 'pisces', start: 330, branch: '亥' }
 ];
 
-export function longitudeToZodiac(longitude: number): { sign: string; branch: string; degree: number } {
+const BRANCH_ELEMENT: Record<string, string> = {
+    子: 'water', 丑: 'earth', 寅: 'wood', 卯: 'wood', 辰: 'earth', 巳: 'fire',
+    午: 'fire', 未: 'earth', 申: 'metal', 酉: 'metal', 戌: 'earth', 亥: 'water',
+};
+
+export function longitudeToZodiac(longitude: number): { sign: string; branch: string; element: string; degree: number } {
     const normalized = mod360(longitude);
     for (let i = ZODIAC_BOUNDARIES.length - 1; i >= 0; i--) {
         if (normalized >= ZODIAC_BOUNDARIES[i].start) {
+            const branch = ZODIAC_BOUNDARIES[i].branch;
             return {
                 sign: ZODIAC_BOUNDARIES[i].sign,
-                branch: ZODIAC_BOUNDARIES[i].branch,
+                branch,
+                element: BRANCH_ELEMENT[branch],
                 degree: normalized - ZODIAC_BOUNDARIES[i].start
             };
         }
     }
-    return { sign: 'aries', branch: '戌', degree: normalized };
+    return { sign: 'aries', branch: '戌', element: 'earth', degree: normalized };
 }
 
 /**
@@ -462,8 +469,9 @@ export interface CelestialAspect {
     influence: 'harmonious' | 'challenging' | 'dynamic';
 }
 
-// Element associations for planets
-export const PLANETARY_ELEMENTS: Record<string, string[]> = {
+// Element associations for planets (distinct from orbital PLANETARY_ELEMENTS above —
+// the two previously shared a name, a duplicate const that failed at module load)
+export const PLANETARY_ASSOCIATIONS: Record<string, string[]> = {
     sun: ['yang', 'fire'],
     moon: ['yin', 'water'],
     mercury: ['yang', 'water', 'metal'],

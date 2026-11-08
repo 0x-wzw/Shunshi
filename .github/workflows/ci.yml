@@ -3,41 +3,36 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
   workflow_dispatch:
 
 jobs:
-  lint:
-    name: Lint
+  engine:
+    name: Engine typecheck + regression
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - run: npm install || true
-      - run: npm run lint || true
+          node-version: 22   # regression scripts use module.registerHooks (Node ≥ 22.15)
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci --no-audit --no-fund
+      - name: Typecheck (Zi Wei, Bazi, time layer, API routes, tests)
+        run: npm run typecheck:engine
+      - name: Regression suites (Zi Wei upstream + Shunshi integration + cross-engine Bazi + security)
+        run: npm test
 
-  test:
-    name: Test
+  full:
+    name: Full typecheck + build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - run: npm install || true
-      - run: npm run test -- --run 2>/dev/null || npm run test || true
-
-  build:
-    name: Build
-    needs: [lint, test]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 20
-      - run: npm install || true
-      - run: npm run build || true
-
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run build

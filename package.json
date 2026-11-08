@@ -7,15 +7,21 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "node scripts/regression/run.mjs",
+    "typecheck": "tsc --noEmit",
+    "typecheck:engine": "tsc --noEmit -p tsconfig.engine.json"
   },
   "dependencies": {
     "clsx": "^2.1.0",
-    "lucide-react": "^0.330.0",
-    "lunar-javascript": "^1.7.7",
-    "next": "15.1.0",
+    "framer-motion": "^11.18.2",
+    "iztro": "2.6.1",
+    "lucide-react": "^0.469.0",
+    "lunar-javascript": "1.7.7",
+    "next": "^15.5.29",
     "react": "^19",
     "react-dom": "^19",
+    "server-only": "^0.0.1",
     "tailwind-merge": "^2.2.1"
   },
   "devDependencies": {
@@ -24,9 +30,10 @@
     "@types/react-dom": "^19",
     "autoprefixer": "^10.0.1",
     "eslint": "^9",
-    "eslint-config-next": "15.1.0",
+    "eslint-config-next": "^15.5.29",
     "postcss": "^8",
     "tailwindcss": "^3.4.0",
+    "tsx": "^4.19.0",
     "typescript": "^5.7"
   },
   "keywords": [
@@ -39,6 +46,6 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/0x-wzw/Kairos"
+    "url": "https://github.com/0x-wzw/Shunshi"
   }
 }

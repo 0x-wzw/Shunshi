@@ -425,7 +425,7 @@ export function mapZodiacPosition(longitude: number): {
     ];
     
     const z = zodiacSigns[signIndex];
-    return { ...z, degree };
+    return { sign: z.sign, chineseBranch: z.branch, element: z.element, degree };
 }
 
 /**

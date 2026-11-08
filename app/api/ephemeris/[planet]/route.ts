@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import {
     calculateHeliocentricPosition,
     calculateGeocentricPosition,
-    PLANETARY_ELEMENTS,
+    PLANETARY_ASSOCIATIONS,
     longitudeToZodiac,
     getPlanetaryDignity,
     isRetrograde,
@@ -15,14 +15,14 @@ import { calculateRetrogradePeriods, calculateSynodicCycles } from '@/lib/celest
  */
 export async function GET(
     request: Request,
-    { params }: { params: { planet: string } }
+    { params }: { params: Promise<{ planet: string }> }
 ) {
     try {
         const { searchParams } = new URL(request.url);
         const dateParam = searchParams.get('date');
         const date = dateParam ? new Date(dateParam) : new Date();
         
-        const { planet } = params;
+        const { planet } = await params;
         
         // Validate planet
         const validPlanets = ['mercury', 'venus', 'mars', 'jupiter', 
@@ -44,7 +44,7 @@ export async function GET(
         const retrograde = isRetrograde(p, date);
         
         // Get elemental associations
-        const elements = PLANETARY_ELEMENTS[p];
+        const elements = PLANETARY_ASSOCIATIONS[p];
         
         // Get next retrograde periods
         const retrogrades = calculateRetrogradePeriods(p, date.getFullYear());
