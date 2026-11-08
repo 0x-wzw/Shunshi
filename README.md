@@ -4,7 +4,7 @@
 
 A temporal decision intelligence system combining authentic Chinese metaphysics (Bazi, I Ching hexagrams, Fengshui) with a four-stage decision flow for calibrated choice-making under uncertainty.
 
-![Status](https://img.shields.io/badge/Status-Production_Ready-22c55e?style=for-the-badge)
+[![CI](https://github.com/0x-wzw/Shunshi/actions/workflows/ci.yml/badge.svg)](https://github.com/0x-wzw/Shunshi/actions/workflows/ci.yml)
 ![Next.js](https://img.shields.io/badge/Next.js_15-000000?style=for-the-badge&logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript_5-3178c6?style=for-the-badge&logo=typescript)
 ![Python](https://img.shields.io/badge/Python_3-3776AB?style=for-the-badge&logo=python)
@@ -21,6 +21,8 @@ A temporal decision intelligence system combining authentic Chinese metaphysics 
 - **Shunshi Decision Flow**: Four-stage closed loop — calibrate → simulate → tune → verify
 - **I Ching Integration**: 64 hexagrams with trigram-level computation, 错卦/互卦/变卦 derivations, 京房八宫卦 palace system, Leibniz binary mapping
 - **Fengshui**: Ba Zhai (八宅) Kua number and directional analysis with 立春 boundary handling
+- **Zi Wei Dou Shu (紫微斗数)**: Full 12-palace chart, 四化 (natal / 大限 / 流年), 1,100+ lines of 格局 rules — engine ingested from [ziwei-doushu](https://github.com/Renhuai123/ziwei-doushu) (MIT)
+- **True Solar Time (真太阳时)**: One shared time layer for Bazi and Zi Wei — longitude + equation of time + historical clock offsets (Malaysia UTC+07:30 before 1982, China DST 1986–91)
 - **Reflection Engine**: Not AI directives — structured mirrors for self-navigation
 
 ---
@@ -86,7 +88,32 @@ Cognitive tools derived from Five Element philosophy:
 - Branch Interactions (冲 Clash, 合 Combine, 害 Harm, 刑 Punish)
 - Cognitive Bias Detection via Element Imbalance
 
-### 5. Daily Unified Report (Cron)
+### 5. Zi Wei Dou Shu + True Solar Time
+
+**Why it matters for Malaysian births.** Malaysia runs UTC+8 but Kuala Lumpur sits at 101.7°E — the
+clock is ~73 min ahead of mean solar time. A 12:00 KL birth in 1990 is **巳时** (≈10:50 true solar),
+not 午时. Before 1 Jan 1982 Peninsular Malaysia and Singapore ran UTC+07:30, so the same clock
+reading in 1975 is ≈11:20 — still 午时. Shunshi resolves the clock offset *for the birth date* from
+the IANA tz database, then applies longitude and the equation of time once, upstream of both engines.
+
+| Layer | Module |
+|---|---|
+| Clock + place → true solar time | `lib/time/birth-moment.ts` |
+| Birthplaces (MY / SG / SEA / HK / TW + 485 mainland cities) | `lib/geo/cities.ts` |
+| Zi Wei chart (vendored upstream, byte-identical) | `lib/ziwei/algorithm.ts` et al. — see `lib/ziwei/UPSTREAM.md` |
+| Chart → decision-flow calibration | `lib/ziwei/calibration.ts` |
+
+**Calibration output** (`紫微校准` in `/api/shunshi`): 命宫/身宫 stars, 五行局, 命主/身主, detected 格局,
+current 大限 and 流年 with every 化禄/权/科/忌 mapped to the natal palace it lands in *and that palace's
+decision domain* (官禄 → career/operating business, 财帛 → cash flow, 仆役 → network/staff/clients…).
+
+**Three-engine Bazi verification** (`八字交叉验证`): every request computes the Four Pillars three ways —
+Shunshi's Python engine (Meeus solar longitude, hour precision), lunar-javascript EightChar at the
+true-solar minute, and the Zi Wei calendar layer (时辰 midpoint). The minute-precise result is
+authoritative; disagreements are reported with the reason. Across 790 sampled births 1950–2029 the
+Python engine agrees 100% with the reference; the Zi Wei layer misses only inside a 节 时辰.
+
+### 6. Daily Unified Report (Cron)
 
 A daily cron script `kairos_daily_report.py` generates three integrated sections:
 
@@ -251,7 +278,9 @@ hcalc.from_leibniz(42)                        # → hexagram with binary 101010
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `POST` | `/api/bazi` | Calculate Four Pillars from birth data |
-| `POST` | `/api/shunshi` | Full four-stage decision flow |
+| `POST` | `/api/shunshi` | Four-stage decision flow + 紫微校准 + 时间校准 + 八字交叉验证 |
+| `POST` | `/api/ziwei` | Full Zi Wei chart, 格局, calibration, time audit trail |
+| `GET` | `/api/birthplaces?q=` | Birthplace ids (longitude + IANA zone) |
 | `GET` | `/api/shunshi?action=hexagram` | Coin-toss hexagram reading |
 | `GET` | `/api/hexagrams/:number` | Hexagram with opposite + nuclear |
 | `POST` | `/api/hexagrams/transform` | Changed hexagram from moving lines |
@@ -261,6 +290,35 @@ hcalc.from_leibniz(42)                        # → hexagram with binary 101010
 | `GET` | `/api/celestial` | Celestial computation queries |
 | `GET` | `/api/mental-models` | Five-element mental model frameworks |
 | `POST` | `/api/chat` | AI chat with metaphysics context |
+
+### Combined decision flow
+
+```bash
+curl -X POST localhost:3000/api/shunshi -H 'content-type: application/json' -d '{
+  "year": 1975, "month": 5, "day": 20, "clockHour": 12, "clockMinute": 0,
+  "gender": "male", "birthplace": "my-kuala-lumpur",
+  "question": "Should I take the subsidiary MD role?"
+}'
+# → 个人校准 · 情景模拟 · 环境调优 · 直觉确认 · 综合决断   (Python engine, unchanged)
+#   时间校准      clock UTC+07:30 (tz database) → true solar 11:20, 午时
+#   紫微校准      natal + 大限 + 流年 四化 → palace → decision domain
+#   八字交叉验证  three engines, authoritative pillars, mismatch reason
+```
+
+Legacy fields (`birthYear`/`birthMonth`/`birthDay`/`birthHour`) are still accepted. Optional:
+`longitude`, `timeZone`, `utcOffsetMinutes` (manual override), `lateZishi`, `leapMonth`, `includeZiwei`.
+UI: `/ziwei`.
+
+### Tests
+
+```bash
+npm run typecheck:engine   # Zi Wei, Bazi, time layer, API routes, tests
+npm test                   # 15 regression suites (needs python3 on PATH)
+```
+
+Suites: 10 upstream Zi Wei regressions (pan integrity, 立春 boundary, leap-month policy, DST…),
+plus Shunshi's `birth-moment`, `engine-crosscheck`, `ziwei-calibration`, `iztro-time-index-boundary`
+(adapted) and `shunshi-input-security` (live command-injection attempts against the Python bridge).
 
 ### CLI
 
@@ -296,5 +354,9 @@ The goal is **temporal calibration** — understanding when conditions favor:
 ## License
 
 MIT © 2025–2026 0x-wzw
+
+Zi Wei engine and classical texts derived from [Renhuai123/ziwei-doushu](https://github.com/Renhuai123/ziwei-doushu)
+(MIT; classics public domain) — see `THIRD_PARTY_NOTICES.md`. The upstream Ni Haixia quote corpus
+(CC BY-NC-SA) was deliberately not ingested.
 
 *Shunshi (顺势) · Authentic 八字 Calculation · 64 Hexagrams · Temporal Calibration*

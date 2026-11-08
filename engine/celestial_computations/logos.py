@@ -3,6 +3,7 @@ Logos: Mathematical and Astronomical Algorithms
 """
 
 import math
+import sys
 from datetime import datetime, timedelta, timezone
 from typing import Tuple, Dict, List, Optional
 from dataclasses import dataclass
@@ -378,7 +379,7 @@ class PlanetaryEphemeris:
             }
         except Exception as e:
             self.planets = None
-            print(f"Skyfield initialization error: {e}")
+            print(f"Skyfield initialization error: {e}", file=sys.stderr)
     
     def get_planet_positions(self, dt):
         """Get ecliptic longitudes for all planets."""
