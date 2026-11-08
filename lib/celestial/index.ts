@@ -87,7 +87,7 @@ export {
     // Zodiac mapping
     longitudeToZodiac,
     getPlanetaryDignity,
-    PLANETARY_ELEMENTS as PLANETARY_ELEMENT_ASSOCIATIONS,
+    PLANETARY_ASSOCIATIONS as PLANETARY_ELEMENT_ASSOCIATIONS,
 } from './ephemeris';
 
 export type {
@@ -153,7 +153,6 @@ export {
     // Bazi synthesis
     mapZodiacPosition,
     calculateCosmicElementBalance,
-    CelestialBaziSynthesis,
     
     // Synodic cycles
     calculateSynodicCycles,
@@ -171,6 +170,7 @@ export type {
     RetrogradePeriod,
     Eclipse,
     PlanetaryAspect,
+    CelestialBaziSynthesis,
 } from './astronomy';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -179,8 +179,8 @@ export type {
 
 import { dateToJulianDate, calculateDayPillar, mod360 } from './time';
 import { calculateHeliocentricPosition } from './ephemeris';
-import { HEXAGRAM_BY_NUMBER, jdnToHexagram, hexagramBaziResonance, mapZodiacPosition } from './hexagrams';
-import { calculateCosmicElementBalance, calculateAspects, ResonancePattern } from './astronomy';
+import { HEXAGRAM_BY_NUMBER, jdnToHexagram, hexagramBaziResonance } from './hexagrams';
+import { calculateCosmicElementBalance, calculateAspects, mapZodiacPosition, ResonancePattern } from './astronomy';
 
 /**
  * Complete celestial snapshot for a given moment
@@ -237,7 +237,7 @@ export function generateCelestialSnapshot(date: Date = new Date()): KairosCelest
             planet: p,
             longitude: pos.longitude,
             zodiacSign: zodiac.sign,
-            chineseBranch: zodiac.branch,
+            chineseBranch: zodiac.chineseBranch,
             isRetrograde: false // Simplified - would need historical comparison
         };
     });
@@ -283,7 +283,7 @@ export function generateCelestialSnapshot(date: Date = new Date()): KairosCelest
 }
 
 function mapElementToQuality(element: string): 'expansive' | 'contractive' | 'active' | 'receptive' {
-    const map: Record<string, typeof mapElementToQuality> = {
+    const map: Record<string, ReturnType<typeof mapElementToQuality>> = {
         wood: 'expansive',
         fire: 'active',
         earth: 'receptive',
