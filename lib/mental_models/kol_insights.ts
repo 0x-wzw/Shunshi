@@ -345,7 +345,7 @@ export const MichaelKantor: KOL = {
     mentalModels: [
         {
             name: "Reputation as Hiring Signal",
-            description: "Just as you check a human candidate's LinkedIn/references, ERC-8004 enables checking an AI agent's reputation—its track record, validation history, and feedback from past "employers" (clients).",
+            description: "Just as you check a human candidate's LinkedIn/references, ERC-8004 enables checking an AI agent's reputation—its track record, validation history, and feedback from past \"employers\" (clients).",
             source: "Unchained podcast episode",
             application: [
                 "Think of agents as service providers with reputations",
@@ -500,5 +500,4 @@ export function convertKOLToMentalModels(): ERCKOLInsight[] {
 // EXPORT
 // ═══════════════════════════════════════════════════════════════════════════
 
-export { MarcoDeRossi, DavideCrapis, ERC8004Org, MichaelKantor };
 export default ALL_KOLS;

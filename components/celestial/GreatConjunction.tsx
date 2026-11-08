@@ -146,8 +146,7 @@ export function GreatConjunctionCycle() {
                 </h3>
                 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    {<
-greenThinkingSpinner>
+                    {[
                         { name: 'Fire', years: '2020-2040', status: 'current' },
                         { name: 'Earth', years: '2040-2060', status: 'future' },
                         { name: 'Air', years: '2060-2080', status: 'future' },
