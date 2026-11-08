@@ -1,124 +1,107 @@
 import { NextRequest, NextResponse } from "next/server";
-import { execSync } from "child_process";
-import path from "path";
+import { parseChartRequest } from "@/lib/shunshi/input";
+import { runHexagramToss, runShunshiDecision } from "@/lib/shunshi/python";
+import { chartFromClock } from "@/lib/ziwei";
+import { buildZiweiCalibration, crossCheckPillars } from "@/lib/ziwei/calibration";
+import { BirthInputError } from "@/lib/time/birth-moment";
+import { referencePillars } from "@/lib/bazi/reference";
+
+export const runtime = "nodejs";
 
 /**
  * POST /api/shunshi
- * Run the full four-stage Shunshi decision flow.
+ * Four-stage Shunshi decision flow, now calibrated by two independent natal systems.
  *
- * Body: {
- *   birthYear: number,        // Gregorian year
- *   birthMonth: number,       // 1-12
- *   birthDay: number,         // 1-31
- *   birthHour?: number,       // 0-23, default 12
- *   gender?: "male" | "female",
- *   question?: string         // The decision question
- * }
+ * Body (all optional unless marked):
+ *   year*, month*, day*         Gregorian birth date      (legacy: birthYear/birthMonth/birthDay)
+ *   clockHour, clockMinute      clock reading, default 12:00 (legacy: birthHour)
+ *   gender                      "male" | "female", default "male"
+ *   question                    ≤ 500 chars
+ *   birthplace                  id from GET /api/birthplaces (sets longitude + timeZone)
+ *   longitude, timeZone, utcOffsetMinutes   manual overrides
+ *   lateZishi, leapMonth        Zi Wei school conventions
+ *   includeZiwei                default true
+ *
+ * Pipeline:
+ *   clock + place → true solar time (lib/time/birth-moment)
+ *     → Python engine: Bazi + hexagram + Kua + 圣杯 (unchanged four stages)
+ *     → Zi Wei engine: natal + 大限 + 流年 calibration
+ *     → cross-check of Bazi pillars between the two engines
  */
 export async function POST(req: NextRequest) {
+    let parsed;
+    let includeZiwei = true;
     try {
-        const body = await req.json();
-        const {
-            birthYear,
-            birthMonth,
-            birthDay,
-            birthHour = 12,
-            gender = "male",
-            question = "",
-        } = body;
+        const raw = await req.json();
+        includeZiwei = raw?.includeZiwei !== false;
+        parsed = parseChartRequest(raw);
+    } catch (error) {
+        const message = error instanceof BirthInputError || error instanceof SyntaxError ? error.message : "Invalid request";
+        return NextResponse.json({ success: false, error: message }, { status: 400 });
+    }
 
-        if (!birthYear || !birthMonth || !birthDay) {
-            return NextResponse.json(
-                { success: false, error: "birthYear, birthMonth, and birthDay are required" },
-                { status: 400 }
-            );
-        }
+    try {
+        const { chart, moment } = chartFromClock(parsed.moment, parsed.gender, { leapMonth: parsed.leapMonth });
 
-        const engineDir = path.join(process.cwd(), "engine");
-
-        // Escape the question for shell safety
-        const safeQuestion = question.replace(/"/g, '\\"');
-
-        const cmd = [
-            "python3",
-            "-m", "celestial_computations",
-            "shunshi",
-            String(birthYear),
-            String(birthMonth),
-            String(birthDay),
-            String(birthHour),
-            gender,
-            `"${safeQuestion}"`,
-        ].join(" ");
-
-        const stdout = execSync(cmd, {
-            cwd: engineDir,
-            timeout: 10000,
-            encoding: "utf-8",
-            env: { ...process.env, PYTHONPATH: engineDir },
+        const python = await runShunshiDecision({
+            year: moment.solarDate.year,
+            month: moment.solarDate.month,
+            day: moment.solarDate.day,
+            hour: moment.solarHour,
+            gender: parsed.gender,
+            question: parsed.question,
         });
 
-        const result = JSON.parse(stdout);
+        const p = python.个人校准?.四柱;
+        const crossCheck = p
+            ? crossCheckPillars(
+                [p.年, p.月, p.日, p.时],
+                referencePillars(moment.solarDate.year, moment.solarDate.month, moment.solarDate.day, moment.solarHour, moment.solarMinute),
+                chart.lunarInfo.fourPillars,
+            )
+            : null;
 
-        return NextResponse.json({ success: true, data: result });
-    } catch (error: any) {
+        return NextResponse.json({
+            success: true,
+            data: {
+                ...python,
+                时间校准: {
+                    clock: moment.clock,
+                    utcOffsetMinutes: moment.utcOffsetMinutes,
+                    offsetSource: moment.offsetSource,
+                    trueSolar: { date: moment.solarDate, hour: moment.solarHour, minute: moment.solarMinute },
+                    shichen: moment.branch,
+                    notes: moment.notes,
+                },
+                ...(includeZiwei ? { 紫微校准: buildZiweiCalibration(chart) } : {}),
+                八字交叉验证: crossCheck,
+            },
+        });
+    } catch (error) {
+        if (error instanceof RangeError) {
+            return NextResponse.json({ success: false, error: error.message }, { status: 400 });
+        }
         console.error("Shunshi API error:", error);
-        return NextResponse.json(
-            { success: false, error: error.message || "Internal server error" },
-            { status: 500 }
-        );
+        return NextResponse.json({ success: false, error: "Engine failure" }, { status: 500 });
     }
 }
 
 /**
- * GET /api/shunshi/hexagram
- * Generate a coin-toss hexagram reading (no birth info needed).
+ * GET /api/shunshi?action=hexagram
+ * Coin-toss hexagram reading (no birth info needed).
  */
 export async function GET(req: NextRequest) {
-    try {
-        const { searchParams } = new URL(req.url);
-        const action = searchParams.get("action") || "hexagram";
-
-        if (action !== "hexagram") {
-            return NextResponse.json(
-                { success: false, error: "Use action=hexagram for coin-toss reading" },
-                { status: 400 }
-            );
-        }
-
-        const engineDir = path.join(process.cwd(), "engine");
-
-        // Generate hexagram via Python
-        const pythonCode = `
-import json
-from celestial_computations.shunshi import toss_hexagram
-reading = toss_hexagram()
-orig = reading['original']
-chg = reading.get('changed')
-result = {
-    '本卦': orig.to_dict(),
-    '变卦': chg.to_dict() if chg else None,
-    '变爻': reading['changing_positions'],
-    '爻象': reading['lines'],
-    '变爻数量': reading['moving_line_count'],
-}
-print(json.dumps(result, ensure_ascii=False))
-        `.trim();
-
-        const stdout = execSync(`python3 -c '${pythonCode.replace(/'/g, "'\\''")}'`, {
-            cwd: engineDir,
-            timeout: 10000,
-            encoding: "utf-8",
-            env: { ...process.env, PYTHONPATH: engineDir },
-        });
-
-        const result = JSON.parse(stdout);
-        return NextResponse.json({ success: true, data: result });
-    } catch (error: any) {
-        console.error("Shunshi hexagram error:", error);
+    const action = new URL(req.url).searchParams.get("action") || "hexagram";
+    if (action !== "hexagram") {
         return NextResponse.json(
-            { success: false, error: error.message || "Internal server error" },
-            { status: 500 }
+            { success: false, error: "Use action=hexagram for coin-toss reading" },
+            { status: 400 }
         );
+    }
+    try {
+        return NextResponse.json({ success: true, data: await runHexagramToss() });
+    } catch (error) {
+        console.error("Shunshi hexagram error:", error);
+        return NextResponse.json({ success: false, error: "Engine failure" }, { status: 500 });
     }
 }

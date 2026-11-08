@@ -1,0 +1,98 @@
+/**
+ * Strict request validation for every endpoint that charts a birth.
+ *
+ * Every field is type-checked and range-checked before it reaches the Python engine or the
+ * Zi Wei engine. Nothing user-supplied is ever interpolated into a shell string — see
+ * lib/shunshi/python.ts, which uses execFile with an argv array.
+ */
+
+import { findBirthplace } from '../geo/cities';
+import { BirthInputError, resolveBirthMoment, type BirthMomentInput, type LateZishiRule } from '../time/birth-moment';
+
+export interface ChartRequest {
+  moment: BirthMomentInput;
+  gender: 'male' | 'female';
+  question: string;
+  leapMonth?: 'split' | 'next-month' | 'prev-month' | 'origin-month';
+  birthplaceId?: string;
+}
+
+const MAX_QUESTION = 500;
+
+function int(body: Record<string, unknown>, key: string, required: boolean, fallback?: number): number | undefined {
+  const v = body[key];
+  if (v === undefined || v === null || v === '') {
+    if (required) throw new BirthInputError(`${key} is required`);
+    return fallback;
+  }
+  const n = typeof v === 'string' && /^-?\d+$/.test(v.trim()) ? Number(v) : v;
+  if (typeof n !== 'number' || !Number.isInteger(n)) throw new BirthInputError(`${key} must be an integer`);
+  return n;
+}
+
+function num(body: Record<string, unknown>, key: string): number | undefined {
+  const v = body[key];
+  if (v === undefined || v === null || v === '') return undefined;
+  const n = typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : v;
+  if (typeof n !== 'number' || !Number.isFinite(n)) throw new BirthInputError(`${key} must be a number`);
+  return n;
+}
+
+/**
+ * Accepts both the new field names and the legacy /api/shunshi ones
+ * (birthYear/birthMonth/birthDay/birthHour).
+ */
+export function parseChartRequest(raw: unknown): ChartRequest {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new BirthInputError('body must be a JSON object');
+  const body = raw as Record<string, unknown>;
+
+  const year = int(body, body.year !== undefined ? 'year' : 'birthYear', true)!;
+  const month = int(body, body.month !== undefined ? 'month' : 'birthMonth', true)!;
+  const day = int(body, body.day !== undefined ? 'day' : 'birthDay', true)!;
+  const clockHour = int(body, body.clockHour !== undefined ? 'clockHour' : 'birthHour', false, 12)!;
+  const clockMinute = int(body, 'clockMinute', false, 0)!;
+
+  const gender = body.gender ?? 'male';
+  if (gender !== 'male' && gender !== 'female') throw new BirthInputError(`gender must be "male" or "female"`);
+
+  const q = body.question ?? '';
+  if (typeof q !== 'string') throw new BirthInputError('question must be a string');
+  if (q.length > MAX_QUESTION) throw new BirthInputError(`question exceeds ${MAX_QUESTION} characters`);
+  // Strip control characters; the value is passed as a single argv element, never parsed by a shell.
+  // eslint-disable-next-line no-control-regex
+  const question = q.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+
+  let longitude = num(body, 'longitude');
+  let timeZone = typeof body.timeZone === 'string' && body.timeZone ? body.timeZone : undefined;
+  const utcOffsetMinutes = num(body, 'utcOffsetMinutes');
+
+  let birthplaceId: string | undefined;
+  if (body.birthplace !== undefined && body.birthplace !== '') {
+    if (typeof body.birthplace !== 'string') throw new BirthInputError('birthplace must be a string id');
+    const place = findBirthplace(body.birthplace);
+    if (!place) throw new BirthInputError(`unknown birthplace id: ${body.birthplace}`);
+    birthplaceId = place.id;
+    longitude ??= place.longitude;
+    timeZone ??= place.timeZone;
+  }
+  if (timeZone !== undefined && !/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){0,2}$/.test(timeZone)) {
+    throw new BirthInputError('timeZone must be an IANA zone name');
+  }
+
+  const lateZishi = body.lateZishi as LateZishiRule | undefined;
+  const leapMonth = body.leapMonth as ChartRequest['leapMonth'];
+  if (leapMonth !== undefined && !['split', 'next-month', 'prev-month', 'origin-month'].includes(leapMonth)) {
+    throw new BirthInputError('leapMonth must be split | next-month | prev-month | origin-month');
+  }
+
+  const moment: BirthMomentInput = { year, month, day, clockHour, clockMinute, longitude, timeZone, utcOffsetMinutes, lateZishi };
+  resolveBirthMoment(moment); // full range/date/zone validation at the boundary; throws BirthInputError
+
+  return {
+    moment,
+    gender,
+    question,
+    leapMonth,
+    birthplaceId,
+  };
+}
