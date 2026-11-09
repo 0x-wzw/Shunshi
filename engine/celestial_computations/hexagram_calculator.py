@@ -361,19 +361,19 @@ class HexagramCalculator:
         "癸": TRIGRAMS[5],  # 坎 Water  (Water, Yin)
     }
 
-    BRANCH_TO_TRIGRAM = {
+    BRANCH_TO_TRIGRAM = {  # 后天八卦 (Later Heaven) branch→trigram, classical pairs
         "子": TRIGRAMS[5],  # 坎 Water
-        "丑": TRIGRAMS[7],  # 坤 Earth
-        "寅": TRIGRAMS[3],  # 震 Thunder
-        "卯": TRIGRAMS[4],  # 巽 Wind
-        "辰": TRIGRAMS[7],  # 坤 Earth
-        "巳": TRIGRAMS[2],  # 离 Fire
+        "丑": TRIGRAMS[6],  # 艮 Mountain
+        "寅": TRIGRAMS[6],  # 艮 Mountain
+        "卯": TRIGRAMS[3],  # 震 Thunder
+        "辰": TRIGRAMS[4],  # 巽 Wind
+        "巳": TRIGRAMS[4],  # 巽 Wind
         "午": TRIGRAMS[2],  # 离 Fire
         "未": TRIGRAMS[7],  # 坤 Earth
-        "申": TRIGRAMS[0],  # 乾 Heaven
-        "酉": TRIGRAMS[0],  # 乾 Heaven
-        "戌": TRIGRAMS[7],  # 坤 Earth
-        "亥": TRIGRAMS[5],  # 坎 Water
+        "申": TRIGRAMS[7],  # 坤 Earth
+        "酉": TRIGRAMS[1],  # 兑 Lake
+        "戌": TRIGRAMS[0],  # 乾 Heaven
+        "亥": TRIGRAMS[0],  # 乾 Heaven
     }
 
     # 京房八宫卦: 64 hexagrams arranged in 8 palaces
