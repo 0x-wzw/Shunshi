@@ -32,9 +32,19 @@ SOFTWARE.
 The classical texts in `lib/classics/data/` (《紫微斗数全书》《紫微斗数全集》《骨髓赋》) are
 in the public domain.
 
-Not included: the Ni Haixia 《天纪》 quotation corpus (CC BY-NC-SA 4.0, non-commercial) and
-the interpretation datasets (CC BY 4.0). Anyone adding either must carry the corresponding
-licence and attribution.
+### Interpretation dataset v4.0 — CC BY 4.0 (fetched at runtime, not committed)
+
+`npm run readings:fetch` downloads https://github.com/Renhuai123/ziwei-doushu/releases/tag/v4.0-13d
+("紫微斗数开源解读数据集 v4.0", CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). Every API
+response that includes its text carries this attribution. **《天纪》 quotations embedded in the
+readings are CC BY-NC-SA 4.0 and are not cleared for commercial use.**
+
+### 《天纪 · 紫微斗数》 quotation corpus — CC BY-NC-SA 4.0
+
+`knowledge/tianji-ziwei/` (1,848 quotes, from ziwei-doushu `docs/tianji-ziwei/`, itself from
+nihai-tianji-corpus) keeps its own `LICENSE.md`. Copyright in the original lectures remains with
+倪海厦 and his successors. **Non-commercial only:** Shunshi serves it solely when
+`SHUNSHI_ENABLE_NC_CONTENT=1`, and it is off by default.
 
 ## Runtime dependencies
 
