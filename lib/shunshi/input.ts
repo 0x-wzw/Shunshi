@@ -8,6 +8,8 @@
 
 import { findBirthplace } from '../geo/cities';
 import { BirthInputError, resolveBirthMoment, type BirthMomentInput, type LateZishiRule } from '../time/birth-moment';
+import { isValidGregorianDate } from '../ziwei/true-solar-time';
+import { READING_TOPICS, type ReadingTopic } from '../readings/topics';
 
 export interface ChartRequest {
   moment: BirthMomentInput;
@@ -15,6 +17,10 @@ export interface ChartRequest {
   question: string;
   leapMonth?: 'split' | 'next-month' | 'prev-month' | 'origin-month';
   birthplaceId?: string;
+  /** Dataset reading topics to attach; 'auto' routes from the question. */
+  readings?: ReadingTopic[] | 'auto';
+  /** Decision date to evaluate (流年/流月/流日/流时); default: now. */
+  targetDate?: { year: number; month: number; day: number; hour: number };
 }
 
 const MAX_QUESTION = 500;
@@ -88,11 +94,37 @@ export function parseChartRequest(raw: unknown): ChartRequest {
   const moment: BirthMomentInput = { year, month, day, clockHour, clockMinute, longitude, timeZone, utcOffsetMinutes, lateZishi };
   resolveBirthMoment(moment); // full range/date/zone validation at the boundary; throws BirthInputError
 
+  let readings: ChartRequest['readings'];
+  if (body.readings !== undefined && body.readings !== null && body.readings !== false) {
+    if (body.readings === 'auto' || body.readings === true) readings = 'auto';
+    else if (Array.isArray(body.readings) && body.readings.length <= READING_TOPICS.length &&
+      body.readings.every((t) => typeof t === 'string' && (READING_TOPICS as readonly string[]).includes(t))) {
+      readings = [...new Set(body.readings as ReadingTopic[])];
+    } else {
+      throw new BirthInputError(`readings must be "auto" or a subset of: ${READING_TOPICS.join(', ')}`);
+    }
+  }
+
+  const targetDate = body.targetDate === undefined || body.targetDate === null || body.targetDate === ''
+    ? undefined
+    : parseTargetDate(body.targetDate);
+
   return {
     moment,
     gender,
     question,
     leapMonth,
     birthplaceId,
+    readings,
+    targetDate,
   };
+}
+
+/** "YYYY-MM-DD" or "YYYY-MM-DDTHH" → decision moment (hour defaults to 12, 午时). */
+export function parseTargetDate(v: unknown): { year: number; month: number; day: number; hour: number } {
+  const m = typeof v === 'string' ? /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}))?$/.exec(v.trim()) : null;
+  if (!m) throw new BirthInputError('dates must be YYYY-MM-DD or YYYY-MM-DDTHH');
+  const [y, mo, d, h] = [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 12 : Number(m[4])];
+  if (!isValidGregorianDate(y, mo, d) || y < 1900 || y > 2100 || h > 23) throw new BirthInputError(`date does not exist: ${String(v)}`);
+  return { year: y, month: mo, day: d, hour: h };
 }
