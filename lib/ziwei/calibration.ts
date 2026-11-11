@@ -5,8 +5,9 @@
  * 12-palace chart to what the four-stage decision flow consumes:
  *
  *   natal      — 命宫 / 身宫 stars, 五行局, 命主/身主, 生年四化, detected 格局
- *   timing     — current 大限 (decade) and 流年 (year) with their 四化, each transform
- *                mapped to the natal palace it lands in and that palace's decision domain
+ *   timing     — for one decision moment (default now, UTC+8): 大限, 流年, 流月, 流日, 流时
+ *                with their 四化, each transform mapped to the natal palace it lands in and
+ *                that palace's decision domain; 〈定杂局〉 active/upcoming windows
  *   crossCheck — Bazi four pillars from this chart's calendar engine (lunar-javascript)
  *                compared against an externally supplied set (the Python engine), so the
  *                two independent implementations verify each other on every request
@@ -17,7 +18,8 @@
 import 'server-only';
 import { BRANCHES, STAR_DESCRIPTIONS } from './constants';
 import { detectPatterns, type Pattern } from './patterns';
-import { getDaXianSiHua, getLiuNianSiHua } from './sihua';
+import { decisionTiming, wallTime, type DecisionTiming, type Landing, type TargetMoment } from './timing';
+import type { DingZaHit } from './patterns-dingza';
 import type { Palace, SiHua, ZiweiChart } from './types';
 
 /** Palace → the decision domain it governs (三合派 conventions). */
@@ -50,7 +52,15 @@ export interface TransformLanding {
 
 export interface ZiweiCalibration {
   natal: {
-    mingGong: { branch: string; stars: string[]; borrowedFrom?: string; keywords: string[] };
+    mingGong: {
+      branch: string;
+      /** Display form with brightness/四化, e.g. 七杀旺. Empty when the palace is empty. */
+      stars: string[];
+      /** Plain names of the stars that govern this palace — borrowed from the opposite palace when empty (借星). */
+      effectiveStars: string[];
+      borrowedFrom?: string;
+      keywords: string[];
+    };
     shenGong: { branch: string; palace: string; stars: string[] };
     wuxingJu: string;
     mingZhu?: string;
@@ -60,6 +70,7 @@ export interface ZiweiCalibration {
     patterns: Array<Pick<Pattern, 'name' | 'level' | 'source'>>;
   };
   timing: {
+    target: DecisionTiming['target'];
     age: number;
     daXian: null | {
       ages: [number, number];
@@ -70,11 +81,21 @@ export interface ZiweiCalibration {
     };
     liuNian: {
       year: number;
+      ganzhi: string;
+      /** 流年命宫 — the natal palace on this year's branch. */
+      palace: string;
       stem: string;
       transforms: TransformLanding[];
     };
+    liuYue: { lunarMonth: number; stem: string; transforms: TransformLanding[] };
+    liuRi: { stem: string; transforms: TransformLanding[] } | null;
+    liuShi: { stem: string; transforms: TransformLanding[] };
+    /** 《全书》〈定杂局〉 decade/year patterns: in force at the target, and the next ones ahead. */
+    dingZa: { active: DingZaHit[]; upcoming: DingZaHit[] };
     /** One-line emphasis for the decision flow: where this year's 禄 and 忌 land. */
     emphasis: string;
+    /** Same for the target day (流日). */
+    dayEmphasis: string | null;
   };
   calendar: {
     lunar: string;
@@ -92,26 +113,11 @@ function domainOf(name: string | null): string | null {
   return d ? `${d.zh} (${d.en})` : null;
 }
 
-function landing(chart: ZiweiChart, type: SiHua, star: string): TransformLanding {
-  const p = chart.palaces.find((pp) => pp.stars.some((s) => s.name === star)) ?? null;
-  return {
-    type,
-    star,
-    palace: p ? p.name : null,
-    domain: domainOf(p ? p.name : null),
-    meaning: SIHUA_EN[type],
-  };
-}
-
-function landings(chart: ZiweiChart, transforms: Record<SiHua, string>): TransformLanding[] {
-  return SIHUA_ORDER.map((t) => landing(chart, t, transforms[t]));
-}
-
 function majorStars(p: Palace | undefined): string[] {
   return p ? p.stars.filter((s) => s.type === 'major').map((s) => `${s.name}${s.brightnessRaw ?? ''}${s.siHua ? '化' + s.siHua : ''}`) : [];
 }
 
-export function buildZiweiCalibration(chart: ZiweiChart, now: Date = new Date()): ZiweiCalibration {
+export function buildZiweiCalibration(chart: ZiweiChart, at: Date | TargetMoment = new Date()): ZiweiCalibration {
   const ming = chart.palaces.find((p) => p.branch === chart.mingGongBranch);
   const shen = chart.palaces.find((p) => p.branch === chart.shenGongBranch);
 
@@ -127,20 +133,18 @@ export function buildZiweiCalibration(chart: ZiweiChart, now: Date = new Date())
 
   const patterns = detectPatterns(chart).map(({ name, level, source }) => ({ name, level, source }));
 
-  const dxIdx = chart.currentDaXianIndex;
-  const dx = dxIdx >= 0 ? chart.daXians[dxIdx] : undefined;
-  const dxSiHua = dx ? getDaXianSiHua(chart, dxIdx, now.getFullYear()) : null;
-  const dxPalace = dx ? chart.palaces.find((p) => p.branch === dx.palaceBranch) : undefined;
-
-  const year = now.getFullYear();
-  const ln = getLiuNianSiHua(year);
-  const lnLandings = landings(chart, ln.transforms);
-  const lu = lnLandings.find((l) => l.type === '禄');
-  const ji = lnLandings.find((l) => l.type === '忌');
-  const emphasis =
-    `${year} 流年${ln.stemName}干：化禄${lu?.star ?? '?'}入${lu?.palace ?? '?'}` +
-    `（${lu?.domain ?? '—'}）宜进取；化忌${ji?.star ?? '?'}入${ji?.palace ?? '?'}` +
-    `（${ji?.domain ?? '—'}）宜守、宜预留余量。`;
+  const target: TargetMoment = at instanceof Date ? wallTime(at) : at;
+  const t = decisionTiming(chart, target);
+  const enrich = (ls: Landing[]): TransformLanding[] =>
+    ls.map((l) => ({ ...l, domain: domainOf(l.palace), meaning: SIHUA_EN[l.type] }));
+  const say = (label: string, ls: TransformLanding[]) => {
+    const lu = ls.find((l) => l.type === '禄');
+    const ji = ls.find((l) => l.type === '忌');
+    return `${label}：化禄${lu?.star ?? '?'}入${lu?.palace ?? '?'}（${lu?.domain ?? '—'}）宜进取；` +
+      `化忌${ji?.star ?? '?'}入${ji?.palace ?? '?'}（${ji?.domain ?? '—'}）宜守、宜预留余量。`;
+  };
+  const liuNian = enrich(t.liuNian.transforms);
+  const liuRi = t.liuRi ? enrich(t.liuRi.transforms) : null;
 
   const li = chart.lunarInfo;
   return {
@@ -148,6 +152,7 @@ export function buildZiweiCalibration(chart: ZiweiChart, now: Date = new Date())
       mingGong: {
         branch: BRANCHES[chart.mingGongBranch] ?? '',
         stars: majorStars(ming),
+        effectiveStars: keywordSource,
         borrowedFrom: ming?.isEmpty ? ming.borrowedFromName : undefined,
         keywords,
       },
@@ -160,18 +165,18 @@ export function buildZiweiCalibration(chart: ZiweiChart, now: Date = new Date())
       patterns,
     },
     timing: {
-      age: chart.currentAge,
-      daXian: dx && dxSiHua
-        ? {
-            ages: [dx.startAge, dx.endAge],
-            palace: dxPalace?.name ?? dx.palaceName,
-            domain: domainOf(dxPalace?.name ?? dx.palaceName),
-            stem: dxSiHua.stemName,
-            transforms: landings(chart, dxSiHua.transforms),
-          }
+      target: t.target,
+      age: t.age,
+      daXian: t.daXian
+        ? { ages: t.daXian.ages, palace: t.daXian.palace, domain: domainOf(t.daXian.palace), stem: t.daXian.stem, transforms: enrich(t.daXian.transforms) }
         : null,
-      liuNian: { year, stem: ln.stemName, transforms: lnLandings },
-      emphasis,
+      liuNian: { year: t.liuNian.year, ganzhi: t.liuNian.ganzhi, palace: t.liuNian.palace, stem: t.liuNian.stem, transforms: liuNian },
+      liuYue: { lunarMonth: t.liuYue.lunarMonth, stem: t.liuYue.stem, transforms: enrich(t.liuYue.transforms) },
+      liuRi: t.liuRi && liuRi ? { stem: t.liuRi.stem, transforms: liuRi } : null,
+      liuShi: { stem: t.liuShi.stem, transforms: enrich(t.liuShi.transforms) },
+      dingZa: t.dingZa,
+      emphasis: say(`${t.liuNian.year} 流年${t.liuNian.stem}干`, liuNian),
+      dayEmphasis: liuRi ? say(`${target.year}-${target.month}-${target.day} 流日${t.liuRi!.stem}干`, liuRi) : null,
     },
     calendar: {
       lunar: `农历${li.lunarYear}年${li.isLeapMonth ? '闰' : ''}${Math.abs(li.lunarMonth)}月${li.lunarDay}日`,

@@ -1,6 +1,8 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "incremental": false },
+  "compilerOptions": {
+    "incremental": false
+  },
   "include": [
     "next-env.d.ts",
     "lib/ziwei/**/*.ts",
@@ -14,6 +16,13 @@
     "app/api/birthplaces/**/*.ts",
     "app/api/bazi/**/*.ts",
     "app/ziwei/**/*.tsx",
-    "scripts/regression/**/*.ts"
+    "scripts/regression/**/*.ts",
+    "lib/readings/**/*.ts",
+    "lib/knowledge/**/*.ts",
+    "lib/nihai/**/*.ts",
+    "app/api/heming/**/*.ts",
+    "app/api/knowledge/**/*.ts",
+    "app/heming/**/*.tsx",
+    "app/library/**/*.tsx"
   ]
 }

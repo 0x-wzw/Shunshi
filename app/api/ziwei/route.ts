@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
             data: {
                 chart,
                 patterns: detectPatterns(chart),
-                calibration: buildZiweiCalibration(chart),
+                calibration: buildZiweiCalibration(chart, parsed.targetDate ?? new Date()),
                 time: {
                     clock: moment.clock,
                     utcOffsetMinutes: moment.utcOffsetMinutes,

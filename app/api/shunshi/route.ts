@@ -5,6 +5,9 @@ import { chartFromClock } from "@/lib/ziwei";
 import { buildZiweiCalibration, crossCheckPillars } from "@/lib/ziwei/calibration";
 import { BirthInputError } from "@/lib/time/birth-moment";
 import { referencePillars } from "@/lib/bazi/reference";
+import { readingsForChart } from "@/lib/readings/for-chart";
+import { topicsForQuestion } from "@/lib/readings";
+import { niFengshui, niHexagramReading, tianjiCitations } from "@/lib/knowledge/enrich";
 
 export const runtime = "nodejs";
 
@@ -21,6 +24,9 @@ export const runtime = "nodejs";
  *   longitude, timeZone, utcOffsetMinutes   manual overrides
  *   lateZishi, leapMonth        Zi Wei school conventions
  *   includeZiwei                default true
+ *   readings                    "auto" (route from question) | topic list — attaches 紫微解读
+ *                               from the v4.0 dataset (year must be indexed locally)
+ *   targetDate                  "YYYY-MM-DD[THH]" decision date for 流年/流月/流日/流时 (default now)
  *
  * Pipeline:
  *   clock + place → true solar time (lib/time/birth-moment)
@@ -61,6 +67,17 @@ export async function POST(req: NextRequest) {
             )
             : null;
 
+        const readings = parsed.readings
+            ? await readingsForChart(
+                chart, moment,
+                parsed.readings === "auto" ? topicsForQuestion(parsed.question) : parsed.readings,
+                { leapMonth: parsed.leapMonth },
+            )
+            : undefined;
+
+        const sim = python.情景模拟 as { 本卦?: { number?: number }; 变卦?: { number?: number } | null } | undefined;
+        const calibration = includeZiwei ? buildZiweiCalibration(chart, parsed.targetDate ?? new Date()) : undefined;
+
         return NextResponse.json({
             success: true,
             data: {
@@ -73,8 +90,14 @@ export async function POST(req: NextRequest) {
                     shichen: moment.branch,
                     notes: moment.notes,
                 },
-                ...(includeZiwei ? { 紫微校准: buildZiweiCalibration(chart) } : {}),
+                ...(calibration ? { 紫微校准: calibration } : {}),
                 八字交叉验证: crossCheck,
+                ...(readings ? { 紫微解读: readings } : {}),
+                倪师知识: {
+                    卦解: niHexagramReading(sim?.本卦?.number, sim?.变卦?.number),
+                    风水: niFengshui(),
+                    ...(calibration ? { 天纪引文: tianjiCitations(calibration) } : {}),
+                },
             },
         });
     } catch (error) {

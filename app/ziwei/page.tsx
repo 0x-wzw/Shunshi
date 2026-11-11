@@ -5,6 +5,7 @@ import type { Palace, ZiweiChart } from "@/lib/ziwei/types";
 import type { ZiweiCalibration } from "@/lib/ziwei/calibration";
 import type { Pattern } from "@/lib/ziwei/patterns";
 import type { Birthplace } from "@/lib/geo/cities";
+import { READING_TOPICS, TOPIC_LABELS, type ReadingTopic } from "@/lib/readings/topics";
 
 const STEMS = "甲乙丙丁戊己庚辛壬癸";
 const BRANCHES = "子丑寅卯辰巳午未申酉戌亥";
@@ -29,7 +30,11 @@ interface ApiData {
 export default function ZiweiPage() {
     const [form, setForm] = useState({
         date: "1990-05-20", time: "10:00", gender: "male", birthplace: "my-kuala-lumpur", lateZishi: "next-day",
+        target: new Date().toISOString().slice(0, 10),
     });
+    const [topic, setTopic] = useState<ReadingTopic>("career");
+    const [reading, setReading] = useState<{ status: string; markdown?: string; hint?: string; warnings?: string[]; attribution?: { license: string; caveat: string; source: string } } | null>(null);
+    const [readingLoading, setReadingLoading] = useState(false);
     const [places, setPlaces] = useState<Birthplace[]>([]);
     const [q, setQ] = useState("");
     const [data, setData] = useState<ApiData | null>(null);
@@ -44,15 +49,37 @@ export default function ZiweiPage() {
         return () => clearTimeout(t);
     }, [q]);
 
-    async function submit() {
-        setLoading(true); setError(null);
+    function birthBody() {
         const [year, month, day] = form.date.split("-").map(Number);
         const [clockHour, clockMinute] = form.time.split(":").map(Number);
+        return { year, month, day, clockHour, clockMinute, gender: form.gender, birthplace: form.birthplace || undefined, lateZishi: form.lateZishi };
+    }
+
+    async function loadReading() {
+        setReadingLoading(true);
+        try {
+            const r = await fetch("/api/ziwei/reading", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ ...birthBody(), readings: [topic] }),
+            });
+            const j = await r.json();
+            const d = j.data ?? {};
+            setReading({ status: d.status ?? "error", markdown: d.readings?.[0]?.markdown, hint: d.hint ?? j.error, warnings: d.warnings, attribution: d.attribution });
+        } catch (e) {
+            setReading({ status: "error", hint: e instanceof Error ? e.message : String(e) });
+        } finally {
+            setReadingLoading(false);
+        }
+    }
+
+    async function submit() {
+        setLoading(true); setError(null); setReading(null);
         try {
             const r = await fetch("/api/ziwei", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ year, month, day, clockHour, clockMinute, gender: form.gender, birthplace: form.birthplace || undefined, lateZishi: form.lateZishi }),
+                body: JSON.stringify({ ...birthBody(), targetDate: form.target || undefined }),
             });
             const j = await r.json();
             if (!j.success) throw new Error(j.error);
@@ -110,6 +137,9 @@ export default function ZiweiPage() {
                         <option value="next-day">Next day (default)</option>
                         <option value="current-day">Same day</option>
                     </select>
+                </label>
+                <label className="text-xs">Decision date 决策日
+                    <input type="date" className={input} value={form.target} onChange={(e) => setForm({ ...form, target: e.target.value })} />
                 </label>
                 <button onClick={submit} disabled={loading}
                     className="rounded-lg bg-[#C8A75B] px-4 py-2 text-sm font-semibold text-[#111827] hover:brightness-110 disabled:opacity-50 sm:col-span-2 lg:col-span-6">
@@ -169,9 +199,34 @@ export default function ZiweiPage() {
                         <Card title="Time calibration 时间校准">
                             <ul className="list-disc space-y-1 pl-4 text-xs text-slate-600">{data.time.notes.map((n) => <li key={n}>{n}</li>)}</ul>
                         </Card>
-                        <Card title={`流年 ${data.calibration.timing.liuNian.year}`}>
-                            <p className="text-xs leading-relaxed">{data.calibration.timing.emphasis}</p>
+                        <Card title={`Decision moment · ${data.calibration.timing.target.lunar} ${data.calibration.timing.target.shichen}`}>
+                            <p className="mb-2 text-xs text-slate-500">虚岁 {data.calibration.timing.age} · 流年{data.calibration.timing.liuNian.ganzhi}，流年命宫在{data.calibration.timing.liuNian.palace}</p>
+                            {([
+                                ["流年", data.calibration.timing.liuNian],
+                                ["流月", data.calibration.timing.liuYue],
+                                ["流日", data.calibration.timing.liuRi],
+                                ["流时", data.calibration.timing.liuShi],
+                            ] as const).map(([label, layer]) => layer && (
+                                <div key={label} className="mb-2">
+                                    <div className="text-xs font-semibold text-[#111827]">{label} · {layer.stem}干</div>
+                                    <Transforms items={layer.transforms} />
+                                </div>
+                            ))}
+                            <p className="mt-2 border-t border-slate-100 pt-2 text-xs leading-relaxed">{data.calibration.timing.emphasis}</p>
+                            {data.calibration.timing.dayEmphasis && <p className="mt-1 text-xs leading-relaxed text-slate-600">{data.calibration.timing.dayEmphasis}</p>}
                         </Card>
+                        {(data.calibration.timing.dingZa.active.length > 0 || data.calibration.timing.dingZa.upcoming.length > 0) && (
+                            <Card title="定杂局 · decade/year windows">
+                                <ul className="space-y-1 text-xs">
+                                    {data.calibration.timing.dingZa.active.map((h) => (
+                                        <li key={`a${h.no}-${h.startAge}`}><span className="mr-1 rounded bg-[#C8A75B] px-1 text-[#111827]">now</span><b>{h.name}</b> {h.startAge}–{h.endAge}岁 · {h.palaceName} <span className="text-slate-500">「{h.note}」</span></li>
+                                    ))}
+                                    {data.calibration.timing.dingZa.upcoming.map((h) => (
+                                        <li key={`u${h.no}-${h.startAge}`}><span className="mr-1 rounded bg-slate-200 px-1">next</span><b>{h.name}</b> {h.startAge}–{h.endAge}岁 · {h.palaceName} <span className="text-slate-500">「{h.note}」</span></li>
+                                    ))}
+                                </ul>
+                            </Card>
+                        )}
                         {data.calibration.timing.daXian && (
                             <Card title={`大限 ${data.calibration.timing.daXian.ages[0]}–${data.calibration.timing.daXian.ages[1]} · ${data.calibration.timing.daXian.palace}`}>
                                 <Transforms items={data.calibration.timing.daXian.transforms} />
@@ -192,6 +247,29 @@ export default function ZiweiPage() {
                         </Card>
                     </aside>
                 </div>
+            )}
+
+            {data && (
+                <section className="mt-6 rounded-xl border border-slate-200 bg-white p-4">
+                    <div className="mb-3 flex flex-wrap items-center gap-2">
+                        <h3 className="mr-2 border-l-4 border-[#C8A75B] pl-2 font-semibold">解读 · Readings</h3>
+                        <select className={`${input} w-auto`} value={topic} onChange={(e) => setTopic(e.target.value as ReadingTopic)}>
+                            {READING_TOPICS.map((t) => <option key={t} value={t}>{TOPIC_LABELS[t].zh} · {TOPIC_LABELS[t].en}</option>)}
+                        </select>
+                        <button onClick={loadReading} disabled={readingLoading}
+                            className="rounded-lg bg-[#111827] px-3 py-2 text-sm font-semibold text-[#C8A75B] disabled:opacity-50">
+                            {readingLoading ? "Loading…" : "Load reading"}
+                        </button>
+                    </div>
+                    {reading && reading.status !== "ok" && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">{reading.hint ?? reading.status}</p>}
+                    {reading?.warnings?.map((w) => <p key={w} className="mb-2 rounded-lg bg-rose-50 p-2 text-xs text-rose-700">{w}</p>)}
+                    {reading?.markdown && <Markdown text={reading.markdown} />}
+                    {reading?.attribution && (
+                        <p className="mt-3 border-t border-slate-100 pt-2 text-[10px] text-slate-400">
+                            Source: <a className="underline" href={reading.attribution.source}>ziwei-doushu interpretation dataset v4.0</a> · {reading.attribution.license}. {reading.attribution.caveat}
+                        </p>
+                    )}
+                </section>
             )}
         </main>
         </div>
@@ -217,5 +295,23 @@ function Transforms({ items }: { items: ZiweiCalibration["natal"]["birthYearSiHu
                 </li>
             ))}
         </ul>
+    );
+}
+
+/** Minimal renderer for the dataset's Markdown: bold spans, 【】 headings, bullets. React escapes all text. */
+function Markdown({ text }: { text: string }) {
+    const inline = (line: string) => line.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+        part.startsWith("**") && part.endsWith("**") ? <strong key={i}>{part.slice(2, -2)}</strong> : <span key={i}>{part}</span>);
+    return (
+        <div className="space-y-2 text-sm leading-relaxed text-slate-800">
+            {text.split("\n").filter((l) => l.trim()).map((line, i) => {
+                const t = line.trim();
+                if (/^\*\*【.+】\*\*$/.test(t)) return <h4 key={i} className="mt-4 font-semibold text-[#111827]">{t.slice(2, -2)}</h4>;
+                if (/^#{1,6}\s/.test(t)) return <h4 key={i} className="mt-4 font-semibold text-[#111827]">{inline(t.replace(/^#{1,6}\s+/, ""))}</h4>;
+                if (t.startsWith(">")) return <blockquote key={i} className="border-l-2 border-[#C8A75B] pl-3 text-slate-600">{inline(t.replace(/^>\s*/, ""))}</blockquote>;
+                if (/^[·•▍▸◇✦]/.test(t)) return <p key={i} className="pl-3 text-slate-700">{inline(t)}</p>;
+                return <p key={i}>{inline(t)}</p>;
+            })}
+        </div>
     );
 }
