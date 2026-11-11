@@ -113,7 +113,38 @@ true-solar minute, and the Zi Wei calendar layer (时辰 midpoint). The minute-p
 authoritative; disagreements are reported with the reason. Across 790 sampled births 1950–2029 the
 Python engine agrees 100% with the reference; the Zi Wei layer misses only inside a 节 时辰.
 
-### 6. Daily Unified Report (Cron)
+### 6. Knowledge Layer (from ziwei-doushu)
+
+| Capability | What it adds to a decision | Endpoint |
+|---|---|---|
+| **Decision-moment timing** | 大限 → 流年 → 流月 → 流日 → 流时 for the chosen date (`targetDate`), each 四化 mapped to a palace and decision domain; 流年 switches at 正月初一, not 1 Jan | `/api/shunshi`, `/api/ziwei` |
+| **择日 — candidate dates** | Ranks up to 31 dates for a question; every scoring factor listed (禄/权/科 into the decision's palaces add, 忌 subtracts; 年3 · 月2 · 日1 · 时0.5) | `POST /api/ziwei/timing` |
+| **〈定杂局〉 windows** | 《全书》 decade/year patterns active at the target age and the next three ahead (upstream ships the rules unwired) | in `紫微校准.timing.dingZa` |
+| **《全书》 strict 格局** | 41 natal patterns judged to the original text, with source line numbers | in `紫微校准.natal.patterns` |
+| **Interpretation readings** | 13 topics × 674,976 charts (≈30k chars/chart). `readings: "auto"` routes the question to the relevant topics | `POST /api/ziwei/reading`; `紫微解读` in `/api/shunshi` |
+| **合盘** | Business (co-founder, JV, board) or marriage compatibility of two charts, five-step classical method, all factors shown | `POST /api/heming`, `/heming` |
+| **倪师卦解 / 风水** | Ni Haixia's notes on 本卦 and 变卦 (stage 2) and the Ba Zhai 三吉 directions (stage 3) | `倪师知识` in `/api/shunshi` |
+| **《天纪》 citations** | 1,848 timestamped quotes linked to the second in the lecture video. **CC BY-NC-SA, off by default** | `/api/knowledge/tianji` |
+| **古籍** | 《全书》《全集》《骨髓赋》 core selections (public domain), full-text search | `/library` |
+
+**Readings data is fetched on demand**, not committed (56.6 GB raw upstream):
+
+```bash
+npm run readings:fetch -- --years 1975-1995   # ~2 MB download, ~7 MB indexed per year; SHA-256 verified
+npm run readings:fetch -- --all               # 1950–2026, ~161 MB download, ~520 MB indexed
+```
+
+Each year is re-chunked into monthly zstd files, so a lookup decompresses ~60 MB (~0.5 s) once and
+caches the result. Every response checks that the dataset's 命宫 star matches this engine's chart
+and warns on drift.
+
+**Licensing — read before a commercial deployment.** Engine, Ni hexagram/feng shui notes and the
+合盘 knowledge are MIT; classics are public domain; the readings dataset is CC BY 4.0 (attribution
+is attached to every response). The 《天纪》 quote corpus, and the 《天纪》 quotations embedded in the
+readings text, are **CC BY-NC-SA 4.0 (non-commercial)**. The corpus endpoint stays off unless
+`SHUNSHI_ENABLE_NC_CONTENT=1`. See `THIRD_PARTY_NOTICES.md`.
+
+### 7. Daily Unified Report (Cron)
 
 A daily cron script `kairos_daily_report.py` generates three integrated sections:
 
@@ -281,6 +312,10 @@ hcalc.from_leibniz(42)                        # → hexagram with binary 101010
 | `POST` | `/api/shunshi` | Four-stage decision flow + 紫微校准 + 时间校准 + 八字交叉验证 |
 | `POST` | `/api/ziwei` | Full Zi Wei chart, 格局, calibration, time audit trail |
 | `GET` | `/api/birthplaces?q=` | Birthplace ids (longitude + IANA zone) |
+| `POST` | `/api/ziwei/reading` | Dataset readings for a chart (topics or `"auto"`) |
+| `POST` | `/api/ziwei/timing` | Rank candidate decision dates (择日) |
+| `POST` | `/api/heming` | Two-chart compatibility, `mode: business \| marriage` |
+| `GET` | `/api/knowledge/tianji?q=` | 《天纪》 quote search (NC-gated) |
 | `GET` | `/api/shunshi?action=hexagram` | Coin-toss hexagram reading |
 | `GET` | `/api/hexagrams/:number` | Hexagram with opposite + nuclear |
 | `POST` | `/api/hexagrams/transform` | Changed hexagram from moving lines |
@@ -306,19 +341,22 @@ curl -X POST localhost:3000/api/shunshi -H 'content-type: application/json' -d '
 ```
 
 Legacy fields (`birthYear`/`birthMonth`/`birthDay`/`birthHour`) are still accepted. Optional:
-`longitude`, `timeZone`, `utcOffsetMinutes` (manual override), `lateZishi`, `leapMonth`, `includeZiwei`.
-UI: `/ziwei`.
+`longitude`, `timeZone`, `utcOffsetMinutes` (manual override), `lateZishi`, `leapMonth`, `includeZiwei`,
+`targetDate` (`"YYYY-MM-DD[THH]"`), `readings` (`"auto"` or topic list).
+UI: `/ziwei`, `/heming`, `/library`.
 
 ### Tests
 
 ```bash
 npm run typecheck:engine   # Zi Wei, Bazi, time layer, API routes, tests
-npm test                   # 15 regression suites (needs python3 on PATH)
+npm test                   # 23 regression suites in parallel (needs python3 on PATH; Node ≥ 22.15)
 ```
 
-Suites: 10 upstream Zi Wei regressions (pan integrity, 立春 boundary, leap-month policy, DST…),
-plus Shunshi's `birth-moment`, `engine-crosscheck`, `ziwei-calibration`, `iztro-time-index-boundary`
-(adapted) and `shunshi-input-security` (live command-injection attempts against the Python bridge).
+Suites: 14 upstream Zi Wei regressions (pan integrity, 立春 boundary, leap-month policy, DST, the
+four 《全书》 格表…), plus Shunshi's `birth-moment`, `engine-crosscheck`, `ziwei-calibration`,
+`decision-timing`, `readings` (hermetic fixture, no download), `ni-knowledge` (64 hexagrams
+cross-checked against the Python engine; NC gating), `heming`, `iztro-time-index-boundary` (adapted)
+and `shunshi-input-security` (live command-injection attempts against the Python bridge).
 
 ### CLI
 

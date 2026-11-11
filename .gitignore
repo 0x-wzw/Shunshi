@@ -57,3 +57,6 @@ credentials.json
 !.env.template
 **/secrets/
 **/.secrets/
+
+# ziwei-doushu interpretation dataset (fetched on demand: npm run readings:fetch)
+/data/readings/
