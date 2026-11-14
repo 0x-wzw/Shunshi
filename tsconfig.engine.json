@@ -29,6 +29,7 @@
     "app/api/divination/**/*.ts",
     "app/page.tsx",
     "app/bazi/**/*.tsx",
-    "components/shunshi/**/*.tsx"
+    "components/shunshi/**/*.tsx",
+    "app/luopan/**/*.tsx"
   ]
 }

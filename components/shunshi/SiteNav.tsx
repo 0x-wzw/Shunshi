@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const LINKS = [
     { href: "/", label: "占卜", en: "Divination" },
     { href: "/ziwei", label: "紫微", en: "Zi Wei" },
+    { href: "/luopan", label: "罗盘", en: "Compass" },
     { href: "/heming", label: "合盘", en: "Compatibility" },
     { href: "/bazi", label: "八字", en: "Bazi report" },
     { href: "/library", label: "古籍", en: "Classics" },
