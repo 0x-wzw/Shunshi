@@ -24,6 +24,25 @@ the **打圣杯** question — so the *action* you are weighing and the *timing*
 | **四 杯** | **打圣杯**: up to three throws of the moon blocks, stopping at the first that is not 圣杯. 三圣杯 = the action is endorsed · 笑杯 = unclear · 阴杯 = declined | `lib/divination/shengbei.ts` |
 | **五 断** | **Action × Timing** matrix → 顺势而为 / 稳中求进 / 待时而动 / 审时度势 / 另辟蹊径 / 静观其变, with every timing component shown and the best windows in the next 30 days | `lib/divination/verdict.ts` |
 
+| **六 因** | **一命二相三风水，四积阴德五读书** — the five factors of fortune, in traditional order, each scored with its sources shown and tagged by how much is yours to change (先天所定 → 全在自己) | `lib/divination/five.ts` |
+
+**The five factors (六 因)**
+
+| # | Factor | How it is read | Agency |
+|---|---|---|---|
+| 一 | 命 | 八字 element balance + 紫微 格局 (structure, not good/bad) | 先天所定 |
+| 二 | 相 | Choose your 五形 face and hand shape (倪师五形论); scored against the 日主's 喜忌, +10 when both match (越纯越贵). No camera, no photos | 大半先天 |
+| 三 | 风水 | **Live 罗盘 from the phone compass** (iOS `webkitCompassHeading` after a tap-to-allow; Android `deviceorientationabsolute`; manual dial on desktop). Record the door/desk facing → 坐向, 二十四山, 宅命相配 (东四宅/西四宅 vs 东四命/西四命), and which 八宅 star you face; the dial colours your four 吉方 gold | 可以调整 |
+| 四 | 积阴德 | 功过格 checklist in the spirit of 《了凡四训》 — kept only in the browser | 全在自己 |
+| 五 | 读书 | 文昌 / 文曲 / 生年化科 placement in 命宫's 三方四正, 八字 印星, plus weekly study hours | 全在自己 |
+
+**Location pin.** Optional in step 一: the phone's GPS longitude converts the *asking* moment to local true solar
+time, so the 当下卦's 时辰 is read the same way as the birth moment (e.g. 13:30 by the clock in KL is ≈ 12:32 true
+solar — 午时, not 未时). Shows an OpenStreetMap pin. Only the longitude is sent to the server.
+
+**`/luopan`** — the compass on its own for on-site use: live heading, 二十四山 and 后天八卦 rings, location pin,
+and (with a birth year) the 命卦 overlay and 宅命相配 of a recorded facing. Sensors and location need HTTPS.
+
 **时势 (timing) score** = 0.4 × 当下卦 体用 (用生体 +2 … 用克体 −2) + 0.4 × 紫微 流年/流月/流日/流时 四化 into the
 question's palaces (2·tanh(score/6)) + 0.2 × 日主喜忌 vs the moment's 用卦 element (±2). ≥ +0.75 favourable,
 ≤ −0.75 unfavourable. Weights are fixed and every component is listed on the result.
@@ -35,7 +54,7 @@ deploys to any Node host.
 Verified against classical references in the test suite: the 《梅花易数》 观梅占 example (辰年十二月十七日申时 →
 泽火革 初爻动 → 泽山咸, 用克体), 64-hexagram parity with the Python engine, and 八宅 relation symmetry.
 
-Other pages: `/ziwei` (full chart, readings, decision timing) · `/heming` (合盘) · `/bazi` (Bazi report) ·
+Other pages: `/luopan` (罗盘) · `/ziwei` (full chart, readings, decision timing) · `/heming` (合盘) · `/bazi` (Bazi report) ·
 `/library` (古籍) · `/celestial`.
 
 ---
@@ -377,12 +396,12 @@ UI: `/ziwei`, `/heming`, `/library`.
 
 ```bash
 npm run typecheck:engine   # Zi Wei, Bazi, time layer, API routes, tests
-npm test                   # 25 regression suites in parallel (needs python3 on PATH; Node ≥ 22.15)
+npm test                   # 26 regression suites in parallel (needs python3 on PATH; Node ≥ 22.15)
 ```
 
 Suites: 14 upstream Zi Wei regressions (pan integrity, 立春 boundary, leap-month policy, DST, the
 four 《全书》 格表…), plus Shunshi's `birth-moment`, `engine-crosscheck`, `ziwei-calibration`,
-`decision-timing`, `iching-core` (观梅占 example, Python parity), `divination` (圣杯 fairness, 八宅 symmetry, 立春), `readings` (hermetic fixture, no download), `ni-knowledge` (64 hexagrams
+`decision-timing`, `iching-core` (观梅占 example, Python parity), `divination` (圣杯 fairness, 八宅 symmetry, 立春), `five-factors` (罗盘 geometry, 坐向, 宅命相配, location-pin true solar time), `readings` (hermetic fixture, no download), `ni-knowledge` (64 hexagrams
 cross-checked against the Python engine; NC gating), `heming`, `iztro-time-index-boundary` (adapted)
 and `shunshi-input-security` (live command-injection attempts against the Python bridge).
 
