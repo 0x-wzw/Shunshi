@@ -24,6 +24,8 @@ import { topicsForQuestion } from '../readings';
 import { TOPIC_LABELS } from '../readings/topics';
 import type { ChartRequest } from '../shunshi/input';
 import { BRANCHES } from '../ziwei/constants';
+import { calculateTrueSolarTime, shiftGregorianDate } from '../ziwei/true-solar-time';
+import type { DushuInput, MingInput } from './five';
 
 const STEM_ELEMENT: Record<string, Element> = { 甲: '木', 乙: '木', 丙: '火', 丁: '火', 戊: '土', 己: '土', 庚: '金', 辛: '金', 壬: '水', 癸: '水' };
 const BRANCH_ELEMENT: Record<string, Element> = { 子: '水', 丑: '土', 寅: '木', 卯: '木', 辰: '土', 巳: '火', 午: '火', 未: '土', 申: '金', 酉: '金', 戌: '土', 亥: '水' };
@@ -75,6 +77,10 @@ export interface DivinationReading {
   moment: MomentHexagram;
   timing: { score: number; band: TimingBand; components: TimingComponent[] };
   windows: Array<{ date: string; score: number; band: TimingBand; hexagram: string }>;
+  /** Present when the request carried a location pin: the asking moment in local true solar time. */
+  ask: { longitude: number; clock: string; trueSolar: string; shichen: string; correctionMinutes: number } | null;
+  /** Chart-derived inputs for the 五因 panel (lib/divination/five.ts). */
+  five: { ming: MingInput; dushu: Omit<DushuInput, 'hoursPerWeek'> };
 }
 
 function baziSummary(pillars: [string, string, string, string]): BaziSummary {
@@ -170,7 +176,24 @@ export function divinationReading(req: ChartRequest, now: Date = new Date()): Di
 
   const topics = topicsForQuestion(req.question);
   const palaces = [...new Set(topics.map((t) => TOPIC_LABELS[t].palace))];
-  const target: TargetMoment = req.targetDate ?? wallTime(now, req.moment.utcOffsetMinutes ?? 480);
+  const clockTarget = req.targetDate ?? wallTime(now, req.ask?.utcOffsetMinutes ?? req.moment.utcOffsetMinutes ?? 480);
+  // With a location pin, the asking moment is read in local true solar time (same rule as the birth moment)
+  let target: TargetMoment = { year: clockTarget.year, month: clockTarget.month, day: clockTarget.day, hour: clockTarget.hour };
+  let ask: DivinationReading['ask'] = null;
+  if (req.ask) {
+    const minute = (clockTarget as { minute?: number }).minute ?? 0;
+    const st = calculateTrueSolarTime({ ...clockTarget, clockHour: clockTarget.hour, clockMinute: minute, longitude: req.ask.longitude, utcOffsetMinutes: req.ask.utcOffsetMinutes });
+    const d = shiftGregorianDate(clockTarget, st.dayOffset);
+    target = { ...d, hour: st.hour };
+    const pad = (n: number) => String(n).padStart(2, '0');
+    ask = {
+      longitude: req.ask.longitude,
+      clock: `${clockTarget.year}-${pad(clockTarget.month)}-${pad(clockTarget.day)} ${pad(clockTarget.hour)}:${pad(minute)}`,
+      trueSolar: `${d.year}-${pad(d.month)}-${pad(d.day)} ${pad(st.hour)}:${pad(st.minute)}`,
+      shichen: `${BRANCHES[st.branch]}时`,
+      correctionMinutes: Math.round(st.totalCorrectionMinutes),
+    };
+  }
 
   const natal = momentHexagram(
     { year: moment.ziweiDate.year, month: moment.ziweiDate.month, day: moment.ziweiDate.day, hour: moment.solarHour },
@@ -189,6 +212,14 @@ export function divinationReading(req: ChartRequest, now: Date = new Date()): Di
   windows.sort((a, b) => b.score - a.score || a.date.localeCompare(b.date));
 
   const cal = buildZiweiCalibration(chart, target);
+  const levels = { excellent: 0, good: 0, neutral: 0, caution: 0 };
+  for (const p of cal.natal.patterns) levels[p.level]++;
+  const starAt = (name: string) => {
+    const p = chart.palaces.find((pp) => pp.stars.some((x) => x.name === name));
+    const st = p?.stars.find((x) => x.name === name);
+    return p ? { palace: p.name, brightness: st?.brightnessRaw } : undefined;
+  };
+  const ke = cal.natal.birthYearSiHua.find((l) => l.type === '科');
   return {
     question: req.question,
     topics: topics.map((t) => `${TOPIC_LABELS[t].zh}`),
@@ -213,5 +244,15 @@ export function divinationReading(req: ChartRequest, now: Date = new Date()): Di
     moment: now_.moment,
     timing: { score: now_.score, band: timingBand(now_.score), components: now_.components },
     windows: windows.slice(0, 3),
+    ask,
+    five: {
+      ming: { elements: bazi.elements, support: bazi.support, patternLevels: levels },
+      dushu: {
+        wenchang: starAt('文昌'),
+        wenqu: starAt('文曲'),
+        huake: ke ? { star: ke.star, palace: ke.palace } : undefined,
+        yin: bazi.elements[GENERATED_BY[bazi.dayMasterElement]],
+      },
+    },
   };
 }

@@ -8,13 +8,15 @@ import type { DivinationReading } from "@/lib/divination/reading";
 import type { Birthplace } from "@/lib/geo/cities";
 import { Grid64, HexLines, GOLD, NAVY } from "@/components/shunshi/Hexagram";
 import { CoinToss, CupRitual } from "@/components/shunshi/Ritual";
+import { FiveFactors } from "@/components/shunshi/FiveFactors";
+import { LocationPin, type Pin } from "@/components/shunshi/Luopan";
 
 const EL_COLOR: Record<string, string> = { 木: "bg-emerald-600", 火: "bg-rose-600", 土: "bg-amber-600", 金: "bg-slate-400", 水: "bg-sky-600" };
 const EL_TEXT: Record<string, string> = { 木: "text-emerald-700", 火: "text-rose-700", 土: "text-amber-700", 金: "text-slate-600", 水: "text-sky-700" };
 const STEM_EL: Record<string, string> = { 甲: "木", 乙: "木", 丙: "火", 丁: "火", 戊: "土", 己: "土", 庚: "金", 辛: "金", 壬: "水", 癸: "水" };
 const BRANCH_EL: Record<string, string> = { 子: "水", 丑: "土", 寅: "木", 卯: "木", 辰: "土", 巳: "火", 午: "火", 未: "土", 申: "金", 酉: "金", 戌: "土", 亥: "水" };
 const BAND_LABEL: Record<TimingBand, string> = { favourable: "天时有利", neutral: "时势平平", unfavourable: "天时未至" };
-const STEPS = ["问", "命", "卦", "杯", "断"];
+const STEPS = ["问", "命", "卦", "杯", "断", "因"];
 
 function localNow() {
     const d = new Date();
@@ -34,6 +36,7 @@ export default function ShunshiApp() {
     const [cast, setCast] = useState<Cast | null>(null);
     const [cups, setCups] = useState<ShengbeiResult | null>(null);
     const [selected, setSelected] = useState<number | undefined>();
+    const [pin, setPin] = useState<Pin | null>(null);
     const [round, setRound] = useState(0);
     const chartsRef = useRef<HTMLDivElement>(null);
     const verdictRef = useRef<HTMLDivElement>(null);
@@ -51,11 +54,14 @@ export default function ShunshiApp() {
         setLoading(true); setError(null); setCast(null); setCups(null); setRound((r) => r + 1);
         const [year, month, day] = form.date.split("-").map(Number);
         const [clockHour, clockMinute] = form.time.split(":").map(Number);
-        const targetDate = form.when ? form.when.slice(0, 13) : undefined;
+        const targetDate = form.when ? form.when.slice(0, 16) : undefined;
+        const ask = pin
+            ? { askLongitude: Number(pin.longitude.toFixed(4)), askUtcOffsetMinutes: -new Date(form.when || Date.now()).getTimezoneOffset() }
+            : {};
         try {
             const r = await fetch("/api/divination", {
                 method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ year, month, day, clockHour, clockMinute, gender: form.gender, birthplace: form.birthplace || undefined, question: form.question, targetDate }),
+                body: JSON.stringify({ year, month, day, clockHour, clockMinute, gender: form.gender, birthplace: form.birthplace || undefined, question: form.question, targetDate, ...ask }),
             });
             const j = await r.json();
             if (!j.success) throw new Error(j.error);
@@ -80,7 +86,7 @@ export default function ShunshiApp() {
     }
 
     const final = reading && cups?.outcome ? verdict(cups.outcome, reading.timing.score) : null;
-    const step = !reading ? 0 : !cast ? 2 : !cups ? 3 : 4;
+    const step = !reading ? 0 : !cast ? 2 : !cups ? 3 : 5;
     const marks = {
         natal: reading?.natal.cast.primary.number,
         moment: reading?.moment.cast.primary.number,
@@ -136,6 +142,10 @@ export default function ShunshiApp() {
                             </div>
                         </label>
                         <label className="text-xs font-semibold text-slate-600">问事时刻<input type="datetime-local" className={input} value={form.when} onChange={(e) => setForm({ ...form, when: e.target.value })} /></label>
+                    </div>
+                    <div className="mt-4 rounded-xl border border-dashed border-slate-300 p-3">
+                        <p className="mb-2 text-xs font-semibold text-slate-600">问事所在地（可选）· 以此地真太阳时起当下卦</p>
+                        <LocationPin pin={pin} onPin={setPin} />
                     </div>
                     <button disabled={loading} className="mt-4 w-full rounded-lg bg-[#0B1B33] py-3 text-sm font-semibold tracking-wide text-[#C8A75B] hover:brightness-125 disabled:opacity-50">
                         {loading ? "推演中…" : "起盘 · Read the moment"}
@@ -215,6 +225,7 @@ export default function ShunshiApp() {
                                             <p className="mt-2 text-xs"><b>{reading.moment.tiYong.relation}</b>（体{reading.moment.tiYong.ti}{TRIGRAMS[reading.moment.tiYong.ti].element} · 用{reading.moment.tiYong.yong}{TRIGRAMS[reading.moment.tiYong.yong].element}）{reading.moment.tiYong.reading}</p>
                                         )}
                                         {reading.moment.cast.changed && <p className="mt-1 text-xs text-slate-500">之卦 → {reading.moment.cast.changed.fullName}</p>}
+                                        {reading.ask && <p className="mt-1 text-[11px] text-slate-400">📍 经度 {reading.ask.longitude.toFixed(2)}°：钟表 {reading.ask.clock} → 真太阳时 {reading.ask.trueSolar}（{reading.ask.shichen}，{reading.ask.correctionMinutes > 0 ? "+" : ""}{reading.ask.correctionMinutes} 分）</p>}
                                     </Card>
                                     {detail && selected !== reading.moment.cast.primary.number && (
                                         <Card title={`查看 · 第${detail.number}卦`}><HexBlock hex={detail} /></Card>
@@ -293,6 +304,11 @@ export default function ShunshiApp() {
                                 </p>
                             </section>
                         )}
+                        {/* ── 六 因 ── */}
+                        <section className="animate-rise">
+                            <SectionTitle n="六" zh="因 · 一命二相三风水四积阴德五读书" en="Five factors of fortune — and which ones are yours to move" />
+                            <FiveFactors reading={reading} />
+                        </section>
                     </>
                 )}
             </div>
