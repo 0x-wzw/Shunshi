@@ -9,6 +9,16 @@ to `main` and publishes any version here that has no tag yet:
 
 To ship a release: bump `package.json`, add its section at the top, merge to `main`.
 
+## v4.1.1 — Maintenance: build pipeline & dependencies
+
+No change to readings, charts or the app's behaviour.
+
+- GitHub Actions: `actions/checkout` v4 → v7 and `actions/setup-node` v4 → v7 in CI and the release workflow (supersedes #44, #45).
+- `autoprefixer` minimum raised to `^10.6.2`, the version already installed (supersedes #43).
+- `package-lock.json` now records the Node ≥ 22.15 engine requirement.
+
+Deferred to a separate major release, after testing: Next 16 (#41), TypeScript 6 (#42), React (#40), lucide-react 1.x (#39).
+
 ## v4.1.0 — 一命二相三风水，四积阴德五读书 · 罗盘 · 定位
 <!-- commit: b1a2d2019394bc58b562cec903d632c330f4502f -->
 
