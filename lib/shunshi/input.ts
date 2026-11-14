@@ -19,8 +19,10 @@ export interface ChartRequest {
   birthplaceId?: string;
   /** Dataset reading topics to attach; 'auto' routes from the question. */
   readings?: ReadingTopic[] | 'auto';
-  /** Decision date to evaluate (流年/流月/流日/流时); default: now. */
-  targetDate?: { year: number; month: number; day: number; hour: number };
+  /** Decision date to evaluate (流年/流月/流日/流时); default: now. Wall time where the asker is. */
+  targetDate?: { year: number; month: number; day: number; hour: number; minute?: number };
+  /** Where the question is asked from (location pin): refines the 当下 时辰 to local true solar time. */
+  ask?: { longitude: number; utcOffsetMinutes: number };
 }
 
 const MAX_QUESTION = 500;
@@ -109,6 +111,15 @@ export function parseChartRequest(raw: unknown): ChartRequest {
     ? undefined
     : parseTargetDate(body.targetDate);
 
+  let ask: ChartRequest['ask'];
+  const askLon = num(body, 'askLongitude');
+  if (askLon !== undefined) {
+    const off = num(body, 'askUtcOffsetMinutes');
+    if (askLon < -180 || askLon > 180) throw new BirthInputError('askLongitude must be −180…180');
+    if (off === undefined || off < -720 || off > 840) throw new BirthInputError('askUtcOffsetMinutes (−720…840) is required with askLongitude');
+    ask = { longitude: askLon, utcOffsetMinutes: off };
+  }
+
   return {
     moment,
     gender,
@@ -117,14 +128,18 @@ export function parseChartRequest(raw: unknown): ChartRequest {
     birthplaceId,
     readings,
     targetDate,
+    ask,
   };
 }
 
-/** "YYYY-MM-DD" or "YYYY-MM-DDTHH" → decision moment (hour defaults to 12, 午时). */
-export function parseTargetDate(v: unknown): { year: number; month: number; day: number; hour: number } {
-  const m = typeof v === 'string' ? /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}))?$/.exec(v.trim()) : null;
-  if (!m) throw new BirthInputError('dates must be YYYY-MM-DD or YYYY-MM-DDTHH');
+/** "YYYY-MM-DD", "YYYY-MM-DDTHH" or "YYYY-MM-DDTHH:MM" → decision moment (hour defaults to 12, 午时). */
+export function parseTargetDate(v: unknown): { year: number; month: number; day: number; hour: number; minute?: number } {
+  const m = typeof v === 'string' ? /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2})(?::(\d{2}))?)?$/.exec(v.trim()) : null;
+  if (!m) throw new BirthInputError('dates must be YYYY-MM-DD, YYYY-MM-DDTHH or YYYY-MM-DDTHH:MM');
   const [y, mo, d, h] = [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 12 : Number(m[4])];
-  if (!isValidGregorianDate(y, mo, d) || y < 1900 || y > 2100 || h > 23) throw new BirthInputError(`date does not exist: ${String(v)}`);
-  return { year: y, month: mo, day: d, hour: h };
+  const mi = m[5] === undefined ? undefined : Number(m[5]);
+  if (!isValidGregorianDate(y, mo, d) || y < 1900 || y > 2100 || h > 23 || (mi !== undefined && mi > 59)) {
+    throw new BirthInputError(`date does not exist: ${String(v)}`);
+  }
+  return mi === undefined ? { year: y, month: mo, day: d, hour: h } : { year: y, month: mo, day: d, hour: h, minute: mi };
 }
