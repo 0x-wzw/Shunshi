@@ -23,6 +23,12 @@
     "app/api/heming/**/*.ts",
     "app/api/knowledge/**/*.ts",
     "app/heming/**/*.tsx",
-    "app/library/**/*.tsx"
+    "app/library/**/*.tsx",
+    "lib/iching/**/*.ts",
+    "lib/divination/**/*.ts",
+    "app/api/divination/**/*.ts",
+    "app/page.tsx",
+    "app/bazi/**/*.tsx",
+    "components/shunshi/**/*.tsx"
   ]
 }
