@@ -1,0 +1,93 @@
+"use client";
+
+import { TRIGRAMS, XIANTIAN_ORDER, hexagram, type Hexagram } from "@/lib/iching";
+
+export const NAVY = "#0B1B33";
+export const GOLD = "#C8A75B";
+
+/** Six lines drawn bottom → top; moving lines marked ○ (old yang) / × (old yin). */
+export function HexLines({ hex, moving = [], size = 72, color = NAVY }: { hex: Hexagram; moving?: number[]; size?: number; color?: string }) {
+    const w = size, gap = size * 0.09, h = size * 0.085, total = 6 * h + 5 * gap;
+    return (
+        <svg width={w + 18} height={total} viewBox={`0 0 ${w + 18} ${total}`} role="img" aria-label={hex.fullName}>
+            {hex.lines.map((yang, i) => {
+                const y = total - (i + 1) * h - i * gap;
+                const mv = moving.includes(i + 1);
+                const fill = mv ? GOLD : color;
+                return (
+                    <g key={i}>
+                        {yang
+                            ? <rect x={0} y={y} width={w} height={h} rx={h / 4} fill={fill} />
+                            : <>
+                                <rect x={0} y={y} width={w * 0.43} height={h} rx={h / 4} fill={fill} />
+                                <rect x={w * 0.57} y={y} width={w * 0.43} height={h} rx={h / 4} fill={fill} />
+                            </>}
+                        {mv && <text x={w + 4} y={y + h * 0.95} fontSize={h * 1.5} fill={GOLD}>{yang ? "○" : "×"}</text>}
+                    </g>
+                );
+            })}
+        </svg>
+    );
+}
+
+export interface GridMarks {
+    natal?: number;
+    moment?: number;
+    primary?: number;
+    changed?: number;
+}
+
+const MARK_STYLE: Record<keyof GridMarks, { label: string; cls: string }> = {
+    natal: { label: "本命卦", cls: "ring-2 ring-[#C8A75B]" },
+    moment: { label: "当下卦", cls: "bg-[#0B1B33] text-white" },
+    primary: { label: "本卦", cls: "outline outline-2 outline-offset-[-3px] outline-rose-600" },
+    changed: { label: "变卦", cls: "outline outline-2 outline-dashed outline-offset-[-3px] outline-emerald-600" },
+};
+
+/** 先天 8×8 方阵: rows = upper trigram, columns = lower trigram. */
+export function Grid64({ marks, onPick, selected }: { marks: GridMarks; onPick?: (h: Hexagram) => void; selected?: number }) {
+    return (
+        <div>
+            <div className="grid grid-cols-[18px_repeat(8,minmax(0,1fr))] gap-[3px] text-center sm:grid-cols-[28px_repeat(8,minmax(0,1fr))]">
+                <div className="flex items-end justify-center pb-0.5 text-[9px] text-slate-400" title="上卦 ↓ · 下卦 →">上\下</div>
+                {XIANTIAN_ORDER.map((l) => (
+                    <div key={l} className="text-[10px] text-slate-500 sm:text-xs"><span className="text-sm sm:text-base">{TRIGRAMS[l].symbol}</span><span className="hidden sm:inline"> {l}</span></div>
+                ))}
+                {XIANTIAN_ORDER.map((u) => (
+                    <Row key={u} upper={u} marks={marks} onPick={onPick} selected={selected} />
+                ))}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-3 text-[11px] text-slate-600">
+                {(Object.keys(MARK_STYLE) as Array<keyof GridMarks>).filter((k) => marks[k]).map((k) => (
+                    <span key={k} className="flex items-center gap-1.5">
+                        <span className={`inline-block h-3.5 w-3.5 rounded-sm bg-white ${MARK_STYLE[k].cls}`} />{MARK_STYLE[k].label}
+                    </span>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+function Row({ upper, marks, onPick, selected }: { upper: (typeof XIANTIAN_ORDER)[number]; marks: GridMarks; onPick?: (h: Hexagram) => void; selected?: number }) {
+    return (
+        <>
+            <div className="flex items-center justify-center text-[10px] text-slate-500 sm:text-xs" title={`上卦 ${upper}`}>
+                <span className="text-sm sm:text-base">{TRIGRAMS[upper].symbol}</span>
+            </div>
+            {XIANTIAN_ORDER.map((lower) => {
+                const h = hexagram(upper, lower);
+                const cls = (Object.keys(MARK_STYLE) as Array<keyof GridMarks>)
+                    .filter((k) => marks[k] === h.number).map((k) => MARK_STYLE[k].cls).join(" ");
+                const isMoment = marks.moment === h.number;
+                return (
+                    <button key={lower} type="button" onClick={() => onPick?.(h)}
+                        title={`${h.number}. ${h.fullName} — ${h.divination}`}
+                        className={`flex aspect-square flex-col items-center justify-center rounded-md border text-[#0B1B33] transition hover:border-[#C8A75B] ${isMoment ? "" : "bg-white"} ${selected === h.number ? "border-[#C8A75B]" : "border-slate-200"} ${cls}`}>
+                        <span className="text-base leading-none sm:text-2xl">{h.glyph}</span>
+                        <span className={`mt-0.5 font-serif-cn text-[9px] leading-none sm:text-[11px] ${isMoment ? "text-white" : "text-slate-600"}`}>{h.name}</span>
+                    </button>
+                );
+            })}
+        </>
+    );
+}

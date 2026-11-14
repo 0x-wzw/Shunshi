@@ -1,23 +1,23 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Inter, Outfit } from 'next/font/google';
+import { SiteNav } from '@/components/shunshi/SiteNav';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 const outfit = Outfit({ subsets: ['latin'], variable: '--font-outfit' });
 
 export const metadata: Metadata = {
-    title: 'Hourly Choice Engine | AI BaZi Analysis',
-    description: 'Precision BaZi analysis and decision intelligence engine.',
+    title: 'Shunshi 顺势 · 八卦占卜',
+    description: '时辰八字 × 紫微斗数 × 周易六十四卦 × 打圣杯 — follow the momentum: read the action against the timing.',
 };
 
-export default function RootLayout({
-    children,
-}: {
-    children: React.ReactNode;
-}) {
+export const viewport: Viewport = { themeColor: '#0B1B33' };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
     return (
-        <html lang="en" className={`${inter.variable} ${outfit.variable}`}>
-            <body className="font-sans bg-slate-950 text-slate-50 min-h-screen bg-mesh">
+        <html lang="zh-Hans" className={`${inter.variable} ${outfit.variable}`}>
+            <body className="min-h-screen bg-[#F8FAFC] font-sans text-[#111827]">
+                <SiteNav />
                 {children}
             </body>
         </html>
