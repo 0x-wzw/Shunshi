@@ -1,0 +1,94 @@
+# Changelog
+
+Each `## vX.Y.Z — title` section becomes a GitHub Release. `.github/workflows/release.yml` runs on every push
+to `main` and publishes any version here that has no tag yet:
+
+- a section with a `<!-- commit: SHA -->` marker is tagged at that commit (used to backfill past releases);
+- the section matching `package.json`'s version is tagged at the pushed commit;
+- other untagged sections are skipped.
+
+To ship a release: bump `package.json`, add its section at the top, merge to `main`.
+
+## v4.1.0 — 一命二相三风水，四积阴德五读书 · 罗盘 · 定位
+<!-- commit: b1a2d2019394bc58b562cec903d632c330f4502f -->
+
+### 六 因 — the five factors of fortune
+A new step in the app scores each factor, shows its sources, and tags how much of it is yours to change.
+
+| # | Factor | Reading | Agency |
+|---|---|---|---|
+| 一 | 命 | 八字 element balance + 紫微 格局 | 先天所定 |
+| 二 | 相 | Choose your 五形 face and hand shape (倪师五形论), checked against your 日主's 喜忌 — 越纯越贵. No camera | 大半先天 |
+| 三 | 风水 | Live 罗盘: record your door or desk facing → 坐向, 二十四山, 宅命相配, and which 八宅 direction you face | 可以调整 |
+| 四 | 积阴德 | 功过格 checklist (《了凡四训》), kept only on your device | 全在自己 |
+| 五 | 读书 | 文昌 / 文曲 / 化科 placement, 印星, and weekly study hours | 全在自己 |
+
+The profile is weighted 5·4·3·2·1 in the proverb's order, plus a 「可为之处」 score: 风水 + 阴德 + 读书, the factors you can act on.
+
+### 罗盘 — live phone compass
+- iPhone: tap to allow sensor access. Android: works directly. Desktop: manual dial.
+- The dial shows the 二十四山 and 后天八卦 rings, with your four 吉方 in gold. It reads magnetic north, like a traditional 罗盘.
+- Standalone page at **`/luopan`** for use on site.
+
+### 📍 Location pin
+Optional. Uses your GPS longitude to read the moment you ask in local true solar time, the same way your birth moment is read. Example: 13:30 by the clock in KL is ≈ 12:32 true solar, so 午时, not 未时. Shows an OpenStreetMap pin. Only the longitude is sent to the server.
+
+### Notes
+- The compass and location need HTTPS and the user's permission.
+- Fixed a server/client rendering mismatch in the compass dial.
+
+**Full changes:** #49
+
+## v4.0.0 — Shunshi 顺势 · 八卦占卜
+<!-- commit: 93eec5a9aaea05ac77f4c78ba5406e361d62b0a1 -->
+
+The home page is now a divination app that puts **the action you are weighing** and **the timing of the moment** on one table.
+
+### The flow — 问 → 命 → 卦 → 杯 → 断
+1. **问** — Enter the action you're weighing, your birth date, clock time, birthplace and gender, and the moment of asking. Your birthplace corrects the clock time to true solar time.
+2. **命** — 时辰八字 to the minute, with element balance and 日主 strength · 紫微 命宫, 五行局, 格局 and this year's emphasis · 八宅命卦 with all eight directions · 本命卦 cast from the birth moment.
+3. **卦** — The **先天 8×8 grid of all 64 hexagrams**, marking 本命卦, **当下卦** (梅花易数 年月日时起卦 for the moment of asking), 本卦 and 变卦. Tap any hexagram to read its 卦辞 and 倪师 notes. **三钱摇卦**: six interactive coin throws give 本卦 → 变卦, 互卦, 错卦, 综卦 and the 体用 judgement.
+4. **杯** — **打圣杯**: up to three animated throws of the moon blocks. 三圣杯 means the action is endorsed, 笑杯 means unclear, 阴杯 means declined.
+5. **断** — An **Action × Timing** verdict: 顺势而为 · 稳中求进 · 待时而动 · 审时度势 · 另辟蹊径 · 静观其变. Every part of the timing score is listed, plus the best days in the next 30.
+
+### How timing is scored
+时势 = 0.4 × 当下卦 体用 + 0.4 × 紫微 流年/月/日/时 四化 in the question's palaces + 0.2 × 日主喜忌. The weights are fixed and every component appears on the result.
+
+### Under the hood
+- `lib/iching` and `lib/divination` are pure TypeScript. `POST /api/divination` runs on any Node host with no Python (~180 ms per reading).
+- Coins and moon blocks use the browser's cryptographic random generator.
+- Checked against classical references: the 《梅花易数》 观梅占 example (泽火革, 初爻动 → 泽山咸, 用克体), parity with the Python engine on all 64 hexagrams, and consistent 八宅 directions for all eight 命卦.
+- A navy/gold navigation bar now appears on every page.
+
+### Breaking
+- `/` is now the divination app. The previous 八字 form moved to **`/bazi`**.
+- APIs are unchanged. Node ≥ 22.15 is still required.
+
+**Full changes:** #48
+
+## v3.1.0 — Zi Wei Dou Shu integration & knowledge layer
+<!-- commit: 8a61e080110711c0d1e5132ff79365e6371a654a -->
+
+### Security
+- Fixed remote command injection in `/api/shunshi` (shell-string `execSync` → `execFile` + strict input validation).
+
+### New
+- **Zi Wei Dou Shu engine** (vendored from Renhuai123/ziwei-doushu, MIT), including the strict 《紫微斗数全书》 卷一 pattern tables.
+- **True solar time** shared by Bazi and Zi Wei: longitude, equation of time, and the clock offset in force on the birth date (Malaysia UTC+07:30 before 1982, the 1942–45 occupation, China DST 1986–91).
+- **Three-engine Bazi cross-check** on every request; the minute-precise result is authoritative.
+- **Decision-moment timing** (大限 → 流年 → 流月 → 流日 → 流时), **择日** (`POST /api/ziwei/timing`), **合盘** (`POST /api/heming`).
+- **Interpretation readings** (v4.0 dataset, CC BY 4.0) fetched on demand with `npm run readings:fetch`.
+- **Ni Haixia knowledge** in stages 2 and 3; the 《天纪》 quote corpus (CC BY-NC-SA) is off unless `SHUNSHI_ENABLE_NC_CONTENT=1`.
+- New pages: `/ziwei`, `/heming`, `/library`.
+
+### Fixes
+- 流年 and 虚岁 change at lunar new year rather than 1 January.
+- The app installs, typechecks and builds; CI now fails on errors.
+
+### Breaking for deployers
+- Requires **Node ≥ 22.15**. Next 15.1 → 15.5.
+
+### Licensing
+The engine is MIT and the classics are public domain. The readings dataset is CC BY 4.0. The 《天纪》 quotations, including those embedded in the readings text, are **non-commercial only**. See `THIRD_PARTY_NOTICES.md`.
+
+**Full changes:** #46, #47

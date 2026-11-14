@@ -1,0 +1,46 @@
+name: Release
+
+# Publishes a GitHub Release (and tag) for every CHANGELOG.md section that has no tag yet.
+# See the header of CHANGELOG.md for the rules. Idempotent: re-runs create nothing new.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Plan releases
+        id: plan
+        run: |
+          tags="$(git tag -l 'v*' | tr '\n' ' ')"
+          plan="$(node scripts/release/plan.mjs --tags "$tags" --head "$GITHUB_SHA" --out "$RUNNER_TEMP/notes")"
+          echo "$plan"
+          echo "plan=$plan" >> "$GITHUB_OUTPUT"
+      - name: Create releases
+        if: steps.plan.outputs.plan != '[]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN: ${{ steps.plan.outputs.plan }}
+        run: |
+          echo "$PLAN" | jq -c '.[]' | while read -r r; do
+            tag=$(jq -r .tag <<<"$r"); target=$(jq -r .target <<<"$r")
+            title=$(jq -r .title <<<"$r"); notes=$(jq -r .notesFile <<<"$r"); latest=$(jq -r .latest <<<"$r")
+            git cat-file -e "$target^{commit}" || { echo "::error::$tag target $target not found"; exit 1; }
+            echo "Creating $tag at $target"
+            gh release create "$tag" --target "$target" --title "$title" --notes-file "$notes" --latest="$latest"
+          done
