@@ -1,8 +1,9 @@
-# Shunshi — Temporal Decision Intelligence
+# Shunshi 顺势 — 八卦占卜 · Temporal Decision Intelligence
 
 > *"顺势而为: Follow the momentum. Move with the current of time."*
 
-A temporal decision intelligence system combining authentic Chinese metaphysics (Bazi, I Ching hexagrams, Fengshui) with a four-stage decision flow for calibrated choice-making under uncertainty.
+A divination web app that reads your **时辰八字**, **紫微斗数** and the **周易 64卦** field together, then asks
+the **打圣杯** question — so the *action* you are weighing and the *timing* of the moment sit on one table.
 
 [![CI](https://github.com/0x-wzw/Shunshi/actions/workflows/ci.yml/badge.svg)](https://github.com/0x-wzw/Shunshi/actions/workflows/ci.yml)
 ![Next.js](https://img.shields.io/badge/Next.js_15-000000?style=for-the-badge&logo=next.js)
@@ -10,6 +11,32 @@ A temporal decision intelligence system combining authentic Chinese metaphysics 
 ![Python](https://img.shields.io/badge/Python_3-3776AB?style=for-the-badge&logo=python)
 ![Bazi](https://img.shields.io/badge/八字-Authentic_Calculation-d946ef?style=for-the-badge)
 ![Zhouyi](https://img.shields.io/badge/周易-64_Hexagrams-eab308?style=for-the-badge)
+
+---
+
+## The App (`/`) — 问 → 命 → 卦 → 杯 → 断
+
+| Step | What happens | Engine |
+|---|---|---|
+| **一 问** | Enter the action you are weighing, birth date, clock time, birthplace, gender and the moment of asking | true solar time from the clock + birthplace (historical UTC offsets) |
+| **二 命** | 时辰八字 (minute-precise pillars, element balance, 日主 strength) · 紫微 命宫/五行局/格局/流年 · 八宅命卦 with all eight directions · 本命卦 cast from the birth moment | `lib/divination/reading.ts`, `lib/ziwei`, `lib/divination/kua.ts` |
+| **三 卦** | The 先天 **8×8 方阵** of all 64 hexagrams with 本命卦, 当下卦 (梅花易数 年月日时起卦 for the moment of asking), 本卦 and 变卦 marked; click any cell for 卦辞 and 倪师 notes. **摇卦**: three coins × six lines (背 3 · 字 2), giving 本卦/变卦/互/错/综 and 梅花 体用 | `lib/iching` |
+| **四 杯** | **打圣杯**: up to three throws of the moon blocks, stopping at the first that is not 圣杯. 三圣杯 = the action is endorsed · 笑杯 = unclear · 阴杯 = declined | `lib/divination/shengbei.ts` |
+| **五 断** | **Action × Timing** matrix → 顺势而为 / 稳中求进 / 待时而动 / 审时度势 / 另辟蹊径 / 静观其变, with every timing component shown and the best windows in the next 30 days | `lib/divination/verdict.ts` |
+
+**时势 (timing) score** = 0.4 × 当下卦 体用 (用生体 +2 … 用克体 −2) + 0.4 × 紫微 流年/流月/流日/流时 四化 into the
+question's palaces (2·tanh(score/6)) + 0.2 × 日主喜忌 vs the moment's 用卦 element (±2). ≥ +0.75 favourable,
+≤ −0.75 unfavourable. Weights are fixed and every component is listed on the result.
+
+Coins and moon blocks use the browser's cryptographic RNG (`crypto.getRandomValues`); a regression test checks
+圣杯 ≈ ½, 笑杯 ≈ 阴杯 ≈ ¼. The app path is pure TypeScript (`POST /api/divination`) — no Python required, so it
+deploys to any Node host.
+
+Verified against classical references in the test suite: the 《梅花易数》 观梅占 example (辰年十二月十七日申时 →
+泽火革 初爻动 → 泽山咸, 用克体), 64-hexagram parity with the Python engine, and 八宅 relation symmetry.
+
+Other pages: `/ziwei` (full chart, readings, decision timing) · `/heming` (合盘) · `/bazi` (Bazi report) ·
+`/library` (古籍) · `/celestial`.
 
 ---
 
@@ -312,6 +339,7 @@ hcalc.from_leibniz(42)                        # → hexagram with binary 101010
 | `POST` | `/api/shunshi` | Four-stage decision flow + 紫微校准 + 时间校准 + 八字交叉验证 |
 | `POST` | `/api/ziwei` | Full Zi Wei chart, 格局, calibration, time audit trail |
 | `GET` | `/api/birthplaces?q=` | Birthplace ids (longitude + IANA zone) |
+| `POST` | `/api/divination` | 八卦占卜 reading: 八字, 紫微, 命卦, 本命卦, 当下卦, 时势 score + components, 30-day windows |
 | `POST` | `/api/ziwei/reading` | Dataset readings for a chart (topics or `"auto"`) |
 | `POST` | `/api/ziwei/timing` | Rank candidate decision dates (择日) |
 | `POST` | `/api/heming` | Two-chart compatibility, `mode: business \| marriage` |
@@ -349,12 +377,12 @@ UI: `/ziwei`, `/heming`, `/library`.
 
 ```bash
 npm run typecheck:engine   # Zi Wei, Bazi, time layer, API routes, tests
-npm test                   # 23 regression suites in parallel (needs python3 on PATH; Node ≥ 22.15)
+npm test                   # 25 regression suites in parallel (needs python3 on PATH; Node ≥ 22.15)
 ```
 
 Suites: 14 upstream Zi Wei regressions (pan integrity, 立春 boundary, leap-month policy, DST, the
 four 《全书》 格表…), plus Shunshi's `birth-moment`, `engine-crosscheck`, `ziwei-calibration`,
-`decision-timing`, `readings` (hermetic fixture, no download), `ni-knowledge` (64 hexagrams
+`decision-timing`, `iching-core` (观梅占 example, Python parity), `divination` (圣杯 fairness, 八宅 symmetry, 立春), `readings` (hermetic fixture, no download), `ni-knowledge` (64 hexagrams
 cross-checked against the Python engine; NC gating), `heming`, `iztro-time-index-boundary` (adapted)
 and `shunshi-input-security` (live command-injection attempts against the Python bridge).
 
