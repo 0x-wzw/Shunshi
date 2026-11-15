@@ -24,7 +24,7 @@ the **打圣杯** question — so the *action* you are weighing and the *timing*
 | **四 杯** | **打圣杯**: up to three throws of the moon blocks, stopping at the first that is not 圣杯. 三圣杯 = the action is endorsed · 笑杯 = unclear · 阴杯 = declined | `lib/divination/shengbei.ts` |
 | **五 断** | **Action × Timing** matrix → 顺势而为 / 稳中求进 / 待时而动 / 审时度势 / 另辟蹊径 / 静观其变, with every timing component shown and the best windows in the next 30 days | `lib/divination/verdict.ts` |
 
-| **六 因** | **一命二相三风水，四积阴德五读书** — the five factors of fortune, in traditional order, each scored with its sources shown and tagged by how much is yours to change (先天所定 → 全在自己) | `lib/divination/five.ts` |
+| **六 因** | **一命二运三风水，四积阴德五读书** — the five factors of fortune, each scored with its sources shown and tagged by how much is yours to change (先天所定 → 全在自己). Canonical citation: the 俗语 as quoted in 清·文康《儿女英雄传》第三十八回; the extended folk version runs 六名，**七相**，八敬神，九交贵人，十养生 (相 ranks seventh there). The app scores 相 as its second row (倪师五形论), while 运 itself is scored separately by the 时势 layer (当下卦 体用 + 紫微 流年四化) | `lib/divination/five.ts` |
 
 **The five factors (六 因)**
 
