@@ -4,7 +4,8 @@ Quick verification script for the updated Bazi calculation module.
 Tests the critical bug fixes and new features.
 """
 import sys
-sys.path.insert(0, 'engine/skills/celestial-computations')
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from celestial_computations.logos import BaziCalculator, PlanetaryEphemeris
 from celestial_computations.aether import HiddenStems, NaYin
