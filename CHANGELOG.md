@@ -9,6 +9,24 @@ to `main` and publishes any version here that has no tag yet:
 
 To ship a release: bump `package.json`, add its section at the top, merge to `main`.
 
+## v4.1.2 — Maintenance: canonical proverb citation & repository hygiene
+
+Documentation and packaging only. No change to readings, charts, scoring or app behaviour.
+
+- **README** — the 六因 row now cites the canonical proverb as quoted in 清·文康《儿女英雄传》第三十八回:
+  **一命二运三风水，四积阴德五读书**. Notes that the extended folk couplet runs 六名，七相，八敬神，九交贵人，十养生
+  (相 ranks seventh there), that this app scores 相 second using 倪师五形论, and that 运 is scored separately by
+  the 时势 layer (当下卦 体用 + 紫微 流年四化). The earlier wording, 一命二相三风水, is now corrected.
+- **Packaging** — `engine/pyproject.toml` author metadata now lists a single generic contributor entry; personal
+  email addresses removed.
+- **Engine tooling** — `verify_module.py` resolves the celestial-computations package relative to its own file
+  instead of a hardcoded local path, so the verification script runs from any checkout location.
+- **Repository** — made public after a full secret/PII sweep of every tracked file and all git objects across
+  every branch and tag. No credentials were found; personal data in historical commit metadata and docs was
+  scrubbed. See the audit summary on task `t_9adbf31d`.
+
+**Full changes:** #51 and the post-audit hygiene commit.
+
 ## v4.1.1 — Maintenance: build pipeline & dependencies
 
 No change to readings, charts or the app's behaviour.
