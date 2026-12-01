@@ -10,6 +10,7 @@ import { Grid64, HexLines, GOLD, NAVY } from "@/components/shunshi/Hexagram";
 import { CoinToss, CupRitual } from "@/components/shunshi/Ritual";
 import { FiveFactors } from "@/components/shunshi/FiveFactors";
 import { LocationPin, type Pin } from "@/components/shunshi/Luopan";
+import { useLocale } from "@/components/LocaleProvider";
 
 const EL_COLOR: Record<string, string> = { 木: "bg-emerald-600", 火: "bg-rose-600", 土: "bg-amber-600", 金: "bg-slate-400", 水: "bg-sky-600" };
 const EL_TEXT: Record<string, string> = { 木: "text-emerald-700", 火: "text-rose-700", 土: "text-amber-700", 金: "text-slate-600", 水: "text-sky-700" };
@@ -17,6 +18,13 @@ const STEM_EL: Record<string, string> = { 甲: "木", 乙: "木", 丙: "火", �
 const BRANCH_EL: Record<string, string> = { 子: "水", 丑: "土", 寅: "木", 卯: "木", 辰: "土", 巳: "火", 午: "火", 未: "土", 申: "金", 酉: "金", 戌: "土", 亥: "水" };
 const BAND_LABEL: Record<TimingBand, string> = { favourable: "天时有利", neutral: "时势平平", unfavourable: "天时未至" };
 const STEPS = ["问", "命", "卦", "杯", "断", "因"];
+const VERDICT_EN: Record<string, string> = {
+  act: 'Act now', steady: 'Proceed in steps', wait: 'Right move, wrong time',
+  reframe: 'Reframe the question', hold: 'Hold and observe', alternative: 'Good timing, different action',
+};
+const STEP_EN: Record<string, string> = {
+  "问": "Ask", "命": "Chart", "卦": "Hexagram", "杯": "Moon blocks", "断": "Verdict", "因": "Factors",
+};
 
 function localNow() {
     const d = new Date();
@@ -25,6 +33,9 @@ function localNow() {
 }
 
 export default function ShunshiApp() {
+    const { locale, t } = useLocale();
+    const tr = (zh: string, en: string) => t({ "zh-Hans": zh, "zh-Hant": zh, en });
+    const isEn = locale === "en";
     const [form, setForm] = useState({
         question: "", date: "1985-03-12", time: "09:15", gender: "male", birthplace: "my-kuala-lumpur", when: "",
     });
@@ -102,13 +113,15 @@ export default function ShunshiApp() {
             <header className="bg-[#0B1B33] px-4 pb-10 pt-8 text-white">
                 <div className="mx-auto max-w-6xl">
                     <p className="text-xs uppercase tracking-[0.3em] text-[#C8A75B]">Shunshi · Follow the momentum</p>
-                    <h1 className="mt-2 font-serif-cn text-4xl font-bold sm:text-5xl">顺势 · 八卦占卜</h1>
+                    <h1 className="mt-2 font-serif-cn text-4xl font-bold sm:text-5xl">{isEn ? "Shunshi · Divination" : "顺势 · 八卦占卜"}</h1>
                     <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300">
-                        以时辰八字定命，以紫微斗数看运，以周易六十四卦观当下之势，再以打圣杯问所行之事 —— 把「行动」与「时机」放在同一张表上看。
+                        {isEn
+                            ? "Bazi fixes the constitution, Zi Wei reads the current, the 64 hexagrams show the moment, and the moon blocks ask about the action — putting action and timing on one table."
+                            : "以时辰八字定命，以紫微斗数看运，以周易六十四卦观当下之势，再以打圣杯问所行之事 —— 把「行动」与「时机」放在同一张表上看。"}
                     </p>
                     <ol className="mt-6 flex gap-2">
                         {STEPS.map((s, i) => (
-                            <li key={s} className={`flex h-9 w-9 items-center justify-center rounded-full border font-serif-cn text-sm ${i <= step ? "border-[#C8A75B] bg-[#C8A75B] text-[#0B1B33]" : "border-slate-600 text-slate-500"}`}>{s}</li>
+                            <li key={s} title={STEP_EN[s]} className={`flex h-9 w-9 items-center justify-center rounded-full border font-serif-cn text-sm ${i <= step ? "border-[#C8A75B] bg-[#C8A75B] text-[#0B1B33]" : "border-slate-600 text-slate-500"}`}>{isEn ? STEP_EN[s] ?? s : s}</li>
                         ))}
                     </ol>
                 </div>
@@ -261,10 +274,11 @@ export default function ShunshiApp() {
                                     <div className="rounded-2xl bg-[#0B1B33] p-6 text-white">
                                         <p className="text-xs uppercase tracking-[0.25em] text-[#C8A75B]">{final.english}</p>
                                         <h3 className="mt-1 font-serif-cn text-4xl font-bold text-[#C8A75B]">{final.title}</h3>
-                                        <p className="mt-3 text-sm leading-relaxed text-slate-200">{final.advice}</p>
+                                        {isEn && <p className="mt-1 text-sm font-semibold text-[#C8A75B]">{final.english ?? VERDICT_EN[final.key]}</p>}
+                                        <p className="mt-3 text-sm leading-relaxed text-slate-200">{isEn ? VERDICT_EN[final.key] ?? final.title : final.advice}</p>
                                         <dl className="mt-5 grid grid-cols-2 gap-3 text-xs">
                                             <div className="rounded-lg bg-white/5 p-3"><dt className="text-slate-400">行 · 圣杯</dt><dd className="mt-1 font-serif-cn text-base">{cups.label}</dd></div>
-                                            <div className="rounded-lg bg-white/5 p-3"><dt className="text-slate-400">时 · 时势分</dt><dd className="mt-1 font-serif-cn text-base">{BAND_LABEL[final.band]}（{reading.timing.score > 0 ? "+" : ""}{reading.timing.score}）</dd></div>
+                                            <div className="rounded-lg bg-white/5 p-3"><dt className="text-slate-400">时 · 时势分</dt><dd className="mt-1 font-serif-cn text-base">{isEn ? final.band : BAND_LABEL[final.band]}（{reading.timing.score > 0 ? "+" : ""}{reading.timing.score}）</dd></div>
                                         </dl>
                                         {cast && <p className="mt-4 text-xs text-slate-300">所问之卦：{cast.primary.fullName}{cast.changed ? ` → ${cast.changed.fullName}` : "（静卦）"}。{cast.primary.divination}</p>}
                                     </div>
@@ -286,7 +300,7 @@ export default function ShunshiApp() {
                                             <Card title="未来三十日较佳窗口">
                                                 <ul className="space-y-1 text-xs">
                                                     {reading.windows.map((w) => (
-                                                        <li key={w.date}><b>{w.date}</b> · {BAND_LABEL[w.band]}（{w.score > 0 ? "+" : ""}{w.score}）· 当日卦 {w.hexagram}</li>
+                                                        <li key={w.date}><b>{w.date}</b> · {isEn ? w.band : BAND_LABEL[w.band]}（{w.score > 0 ? "+" : ""}{w.score}）· 当日卦 {w.hexagram}</li>
                                                     ))}
                                                 </ul>
                                             </Card>
@@ -317,11 +331,13 @@ export default function ShunshiApp() {
 }
 
 function SectionTitle({ n, zh, en }: { n: string; zh: string; en: string }) {
+    const { locale } = useLocale();
+    const label = locale === "en" ? en : zh;
     return (
         <div className="mb-3 flex items-baseline gap-3">
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#C8A75B] font-serif-cn text-sm font-bold text-[#0B1B33]">{n}</span>
-            <h2 className="font-serif-cn text-xl font-bold text-[#0B1B33]">{zh}</h2>
-            <span className="hidden text-xs text-slate-400 sm:inline">{en}</span>
+            <h2 className="font-serif-cn text-xl font-bold text-[#0B1B33]">{label}</h2>
+            {locale !== "en" && <span className="hidden text-xs text-slate-400 sm:inline">{en}</span>}
         </div>
     );
 }
@@ -377,12 +393,14 @@ const ACTIONS = [
 const BANDS: TimingBand[] = ["favourable", "neutral", "unfavourable"];
 
 function Matrix({ action, band }: { action: "endorsed" | "unclear" | "declined"; band: TimingBand }) {
+    const { locale } = useLocale();
+    const isEn = locale === "en";
     return (
         <div className="rounded-2xl border border-slate-200 bg-white p-4">
-            <h3 className="mb-3 border-l-4 border-[#C8A75B] pl-2 font-serif-cn text-sm font-bold text-[#0B1B33]">行动 × 时机 矩阵</h3>
+            <h3 className="mb-3 border-l-4 border-[#C8A75B] pl-2 font-serif-cn text-sm font-bold text-[#0B1B33]">{isEn ? "Action × Timing matrix" : "行动 × 时机 矩阵"}</h3>
             <div className="grid grid-cols-[72px_repeat(3,minmax(0,1fr))] gap-1 text-center text-[11px]">
                 <div />
-                {BANDS.map((b) => <div key={b} className="py-1 font-semibold text-slate-500">{BAND_LABEL[b]}</div>)}
+                {BANDS.map((b) => <div key={b} className="py-1 font-semibold text-slate-500">{isEn ? b : BAND_LABEL[b]}</div>)}
                 {ACTIONS.map((a) => (
                     <Row key={a.key} label={a.label} cells={BANDS.map((b) => ({ v: VERDICT_GRID[a.key][b], on: a.key === action && b === band }))} />
                 ))}

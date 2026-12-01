@@ -29,6 +29,14 @@ assert.ok(out.caveat.includes('不改写既有六格断语'));
 const held = timingActionInterface({ ...input, action: 'declined', timingScore: -0.9 });
 assert.equal(held.verdict.key, 'hold');
 
+// English locale: synthesis and caveat switch, chart facts stay identical.
+const en = timingActionInterface({ ...input, locale: 'en' });
+assert.ok(en.synthesis.some((s) => s.startsWith('Qimen:')));
+assert.ok(en.synthesis.some((s) => s.startsWith('Liuyao:')));
+assert.ok(en.caveat.startsWith('Both layers'));
+assert.deepEqual(en.qimen, out.qimen, 'locale does not alter the chart');
+assert.deepEqual(en.liuyao, out.liuyao);
+
 // Frozen inputs → identical output.
 assert.deepEqual(timingActionInterface(input), out);
 

@@ -9,6 +9,17 @@ to `main` and publishes any version here that has no tag yet:
 
 To ship a release: bump `package.json`, add its section at the top, merge to `main`.
 
+## v5.1.0 — Multilingual interface (简体 · 繁體 · English)
+
+The app now serves three interface languages with a switcher in the navigation bar. The choice is
+persisted locally and applies across pages; existing URLs are unchanged.
+
+- **简体 / 繁體 / EN** — navigation, hero and section headings, verdict banner and timing bands switch language.
+- **Classical terms stay verbatim** (八字, 紫微, 卦, 圣杯, 用神, 奇门, 六爻) with English glosses — the technical vocabulary is not translated away.
+- `POST /api/timing-action` accepts an optional `locale`; the Qimen/Liuyao synthesis and caveat then
+  switch between Chinese and English. **Chart facts never change with locale.**
+- No new runtime dependencies; locale state is stored in `localStorage`.
+
 ## v5.0.0 — 奇门 × 六爻 · the timing ↔ action interface
 
 A major capability release. Two new deterministic engines sit beside the existing 时势 score and 打圣杯,
