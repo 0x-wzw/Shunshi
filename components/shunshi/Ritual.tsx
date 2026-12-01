@@ -30,21 +30,22 @@ export function CoinToss({ onComplete, disabled }: { onComplete: (values: LineVa
 
     return (
         <div>
-            <div className="flex items-center gap-3" aria-live="polite">
+            <div className="flex flex-wrap items-center gap-3" aria-live="polite">
                 {[0, 1, 2].map((i) => (
-                    <div key={`${spin}-${i}`} className={`flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#8A6D2B] font-serif-cn text-lg font-bold shadow-inner ${spin ? "animate-coin" : ""} ${coins ? (coins[i] ? "bg-[#C8A75B] text-[#0B1B33]" : "bg-[#E9DCB8] text-[#5B4A1E]") : "bg-[#E9DCB8] text-[#8A6D2B]"}`}>
+                    <div key={`${spin}-${i}`} className={`flex h-14 w-14 items-center justify-center border-2 border-[#8A6D2B] font-serif-cn text-lg font-bold shadow-inner ${spin ? "animate-coin" : ""} ${coins ? (coins[i] ? "bg-[var(--gold)] text-[var(--navy)]" : "bg-[var(--gold-soft)] text-[#5B4A1E]") : "bg-[var(--gold-soft)] text-[#8A6D2B]"}`}
+                        style={{ borderRadius: 999 }}>
                         {coins ? (coins[i] ? "背" : "字") : "钱"}
                     </div>
                 ))}
                 <button type="button" onClick={toss} disabled={disabled || values.length >= 6}
-                    className="ml-2 rounded-lg bg-[#0B1B33] px-4 py-2.5 text-sm font-semibold text-[#C8A75B] disabled:opacity-40">
+                    className="shunshi-btn-primary ml-1">
                     {values.length >= 6 ? "卦成" : `摇第${["初", "二", "三", "四", "五", "上"][values.length]}爻`}
                 </button>
             </div>
-            <ol className="mt-3 flex flex-col-reverse gap-1 text-xs text-slate-600">
+            <ol className="mt-4 flex flex-col-reverse gap-1.5 text-xs text-[var(--muted)]">
                 {values.map((v, i) => (
                     <li key={i} className="animate-rise">
-                        <span className="inline-block w-10 text-slate-400">{["初", "二", "三", "四", "五", "上"][i]}爻</span>
+                        <span className="inline-block w-10 text-[var(--muted)]/80">{["初", "二", "三", "四", "五", "上"][i]}爻</span>
                         <span className={v === 6 || v === 9 ? "font-semibold text-[#8A6D2B]" : ""}>{v} · {LINE_NAME[v]}</span>
                     </li>
                 ))}
@@ -66,7 +67,7 @@ function Block({ flatUp, mirror }: { flatUp: boolean; mirror?: boolean }) {
 
 const THROW_STYLE: Record<CupThrow, string> = {
     圣杯: "bg-emerald-50 text-emerald-700 border-emerald-200",
-    笑杯: "bg-amber-50 text-amber-700 border-amber-200",
+    笑杯: "bg-amber-50 text-amber-800 border-amber-200",
     阴杯: "bg-rose-50 text-rose-700 border-rose-200",
 };
 
@@ -96,14 +97,14 @@ export function CupRitual({ onComplete, disabled }: { onComplete: (r: ShengbeiRe
                     <Block flatUp={last ? last[1] : true} mirror />
                 </div>
                 <button type="button" onClick={toss} disabled={disabled || state.complete}
-                    className="rounded-lg bg-[#9B1C1C] px-5 py-2.5 text-sm font-semibold text-white shadow disabled:opacity-40">
+                    className="shunshi-btn-ritual">
                     {state.complete ? "掷毕" : `掷第${throws.length + 1}杯`}
                 </button>
-                <span className="text-xs text-slate-500">{throws.length}/{MAX_THROWS} · 三圣杯为允</span>
+                <span className="text-xs text-[var(--muted)]">{throws.length}/{MAX_THROWS} · 三圣杯为允</span>
             </div>
-            <div className="mt-3 flex gap-2" aria-live="polite">
+            <div className="mt-4 flex flex-wrap gap-2" aria-live="polite">
                 {throws.map((t, i) => (
-                    <span key={i} className={`animate-rise rounded-full border px-3 py-1 text-sm font-semibold ${THROW_STYLE[t]}`}>{t}</span>
+                    <span key={i} className={`animate-rise border px-3 py-1 text-sm font-semibold ${THROW_STYLE[t]}`} style={{ borderRadius: 2 }}>{t}</span>
                 ))}
             </div>
         </div>

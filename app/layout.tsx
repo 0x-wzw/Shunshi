@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, Outfit } from 'next/font/google';
+import { Figtree, Libre_Baskerville, Noto_Serif_SC } from 'next/font/google';
 import { SiteNav } from '@/components/shunshi/SiteNav';
 import { LocaleProvider } from '@/components/LocaleProvider';
 import './globals.css';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
-const outfit = Outfit({ subsets: ['latin'], variable: '--font-outfit' });
+const figtree = Figtree({ subsets: ['latin'], variable: '--font-sans' });
+const libre = Libre_Baskerville({ weight: ['400', '700'], subsets: ['latin'], variable: '--font-display' });
+const notoSerif = Noto_Serif_SC({ weight: ['400', '600', '700'], subsets: ['latin'], variable: '--font-serif-cn' });
 
 export const metadata: Metadata = {
     title: 'Shunshi 顺势 · 八卦占卜',
@@ -16,8 +17,8 @@ export const viewport: Viewport = { themeColor: '#0B1B33' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
     return (
-        <html lang="zh-Hans" className={`${inter.variable} ${outfit.variable}`}>
-            <body className="min-h-screen bg-[#F8FAFC] font-sans text-[#111827]">
+        <html lang="zh-Hans" className={`${figtree.variable} ${libre.variable} ${notoSerif.variable}`}>
+            <body className="min-h-screen font-sans text-[var(--fg)] antialiased">
                 <LocaleProvider>
                     <SiteNav />
                     {children}

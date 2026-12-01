@@ -50,26 +50,27 @@ export function FiveFactors({ reading }: { reading: DivinationReading }) {
 
     return (
         <div className="space-y-5">
-            <div className="rounded-2xl bg-[#0B1B33] p-5 text-white">
-                <p className="font-serif-cn text-2xl font-bold tracking-wider text-[#C8A75B]">一命 二相 三风水 四积阴德 五读书</p>
-                <p className="mt-2 text-xs leading-relaxed text-slate-300">
+            <div className="relative overflow-hidden bg-[var(--ink)] p-6 text-white sm:p-7" style={{ borderRadius: 2 }}>
+                <div className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-[var(--gold)]/15 blur-3xl" />
+                <p className="font-serif-cn text-2xl font-bold tracking-wider text-[var(--gold)] sm:text-3xl">一命 二相 三风水 四积阴德 五读书</p>
+                <p className="mt-3 max-w-measure text-sm leading-relaxed text-white/70">
                     按传统，五者依次递减其重。但顺序也是一条由「天定」到「人为」的梯度：命不可改，相大半天生，风水可以调，阴德与读书全在自己。
                 </p>
-                <div className="mt-4 space-y-2">
+                <div className="mt-5 space-y-2.5">
                     {factors.map((f) => (
                         <div key={f.key} className="flex items-center gap-3 text-xs">
                             <span className="w-16 shrink-0 font-serif-cn text-sm text-white">{f.title}</span>
-                            <div className="h-2.5 flex-1 rounded-full bg-white/10">
-                                {f.score !== null && <div className="h-2.5 rounded-full bg-[#C8A75B] transition-all" style={{ width: `${f.score}%` }} />}
+                            <div className="h-2.5 flex-1 bg-white/10" style={{ borderRadius: 999 }}>
+                                {f.score !== null && <div className="h-2.5 bg-[var(--gold)] transition-all" style={{ width: `${f.score}%`, borderRadius: 999 }} />}
                             </div>
-                            <span className="w-8 shrink-0 text-right font-mono text-[#C8A75B]">{f.score ?? "—"}</span>
-                            <span className={`hidden w-16 shrink-0 rounded px-1.5 py-0.5 text-center text-[10px] sm:inline ${AGENCY_STYLE[f.agency]}`}>{f.agency}</span>
+                            <span className="w-8 shrink-0 text-right tabular-nums text-[var(--gold)]">{f.score ?? "—"}</span>
+                            <span className={`hidden w-16 shrink-0 px-1.5 py-0.5 text-center text-[10px] sm:inline ${AGENCY_STYLE[f.agency]}`} style={{ borderRadius: 2 }}>{f.agency}</span>
                         </div>
                     ))}
                 </div>
-                <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
-                    <div className="rounded-lg bg-white/5 p-3"><p className="text-slate-400">五因合参（按 5·4·3·2·1 加权）</p><p className="mt-1 font-serif-cn text-2xl text-[#C8A75B]">{profile.overall ?? "—"}</p></div>
-                    <div className="rounded-lg bg-white/5 p-3"><p className="text-slate-400">可为之处（风水·阴德·读书）</p><p className="mt-1 font-serif-cn text-2xl text-[#C8A75B]">{profile.agency ?? "—"}</p></div>
+                <div className="mt-5 grid grid-cols-2 gap-3 text-xs">
+                    <div className="bg-white/5 p-3" style={{ borderRadius: 2 }}><p className="text-white/45">五因合参（按 5·4·3·2·1 加权）</p><p className="mt-1 font-serif-cn text-2xl text-[var(--gold)]">{profile.overall ?? "—"}</p></div>
+                    <div className="bg-white/5 p-3" style={{ borderRadius: 2 }}><p className="text-white/45">可为之处（风水·阴德·读书）</p><p className="mt-1 font-serif-cn text-2xl text-[var(--gold)]">{profile.agency ?? "—"}</p></div>
                 </div>
             </div>
 
@@ -126,19 +127,19 @@ export function FiveFactors({ reading }: { reading: DivinationReading }) {
 
 function FactorCard({ f, children }: { f: Factor; children?: React.ReactNode }) {
     return (
-        <div className="h-full rounded-2xl border border-slate-200 bg-white p-4">
+        <div className="shunshi-panel h-full">
             <div className="mb-2 flex items-start justify-between gap-2">
                 <div>
-                    <h3 className="font-serif-cn text-lg font-bold text-[#0B1B33]">{f.title} <span className="font-sans text-xs font-normal text-slate-400">{f.english}</span></h3>
-                    <p className="text-xs text-slate-600">{f.headline}</p>
+                    <h3 className="font-serif-cn text-lg font-bold text-[var(--navy)]">{f.title} <span className="font-sans text-xs font-normal text-[var(--muted)]">{f.english}</span></h3>
+                    <p className="text-xs text-[var(--muted)]">{f.headline}</p>
                 </div>
                 <div className="text-right">
-                    <span className="font-serif-cn text-2xl font-bold text-[#C8A75B]">{f.score ?? "—"}</span>
-                    <p className={`mt-0.5 rounded px-1.5 py-0.5 text-[10px] ${AGENCY_STYLE[f.agency]}`}>{f.agency}</p>
+                    <span className="font-serif-cn text-2xl font-bold text-[var(--gold)]">{f.score ?? "—"}</span>
+                    <p className={`mt-0.5 px-1.5 py-0.5 text-[10px] ${AGENCY_STYLE[f.agency]}`} style={{ borderRadius: 2 }}>{f.agency}</p>
                 </div>
             </div>
             {children && <div className="mb-3 space-y-3">{children}</div>}
-            <ul className="space-y-1 border-t border-slate-100 pt-2 text-xs text-slate-500">
+            <ul className="space-y-1 border-t border-[var(--border)] pt-2 text-xs text-[var(--muted)]">
                 {f.details.map((d) => <li key={d}>· {d}</li>)}
             </ul>
         </div>
@@ -152,9 +153,10 @@ function ShapePicker({ label, options, value, onChange }: { label: string; optio
             <div className="grid grid-cols-5 gap-1.5">
                 {options.map((o) => (
                     <button key={o.element} type="button" title={o.description} onClick={() => onChange(value === o.element ? undefined : o.element)}
-                        className={`rounded-lg border px-1 py-2 text-center ${value === o.element ? "border-[#C8A75B] bg-amber-50" : "border-slate-200 bg-white"}`}>
-                        <span className="block font-serif-cn text-lg font-bold text-[#0B1B33]">{o.element}</span>
-                        <span className="block text-[10px] text-slate-500">{o.name}</span>
+                        className={`border px-1 py-2 text-center ${value === o.element ? "border-[var(--gold)] bg-[color-mix(in_srgb,var(--gold)_16%,transparent)]" : "border-[var(--border)] bg-white"}`}
+                        style={{ borderRadius: 2 }}>
+                        <span className="block font-serif-cn text-lg font-bold text-[var(--navy)]">{o.element}</span>
+                        <span className="block text-[10px] text-[var(--muted)]">{o.name}</span>
                     </button>
                 ))}
             </div>

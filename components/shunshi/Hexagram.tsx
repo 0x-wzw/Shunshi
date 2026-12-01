@@ -82,9 +82,10 @@ function Row({ upper, marks, onPick, selected }: { upper: (typeof XIANTIAN_ORDER
                 return (
                     <button key={lower} type="button" onClick={() => onPick?.(h)}
                         title={`${h.number}. ${h.fullName} — ${h.divination}`}
-                        className={`flex aspect-square flex-col items-center justify-center rounded-md border text-[#0B1B33] transition hover:border-[#C8A75B] ${isMoment ? "" : "bg-white"} ${selected === h.number ? "border-[#C8A75B]" : "border-slate-200"} ${cls}`}>
+                        className={`flex aspect-square flex-col items-center justify-center border text-[var(--navy)] transition hover:border-[var(--gold)] ${isMoment ? "" : "bg-white/80"} ${selected === h.number ? "border-[var(--gold)]" : "border-[var(--border)]"} ${cls}`}
+                        style={{ borderRadius: 2 }}>
                         <span className="text-base leading-none sm:text-2xl">{h.glyph}</span>
-                        <span className={`mt-0.5 font-serif-cn text-[9px] leading-none sm:text-[11px] ${isMoment ? "text-white" : "text-slate-600"}`}>{h.name}</span>
+                        <span className={`mt-0.5 font-serif-cn text-[9px] leading-none sm:text-[11px] ${isMoment ? "text-white" : "text-[var(--muted)]"}`}>{h.name}</span>
                     </button>
                 );
             })}

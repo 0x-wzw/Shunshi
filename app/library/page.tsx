@@ -14,26 +14,27 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
     const hits = query ? searchClassics(query, 40) : [];
 
     return (
-        <div className="min-h-screen bg-[#F8FAFC]">
-            <main className="mx-auto max-w-4xl px-4 py-8 text-[#111827]">
-                <header className="mb-6 border-b-2 border-[#C8A75B] pb-4">
-                    <h1 className="font-display text-3xl font-bold">古籍 · Classical Library</h1>
-                    <p className="mt-1 text-sm text-slate-500">
+        <div className="min-h-screen">
+            <main className="mx-auto max-w-4xl px-4 py-8 text-[var(--fg)]">
+                <header className="mb-8 border-b border-[var(--border)] pb-4">
+                    <h1 className="font-serif-cn text-4xl font-bold text-[var(--navy)]">古籍</h1>
+                    <p className="mt-2 font-display text-sm text-[var(--gold)]">Classical Library</p>
+                    <p className="mt-2 text-sm text-[var(--muted)]">
                         {ALL_BOOKS.length} public-domain texts · {TOTAL_PARAGRAPHS} paragraphs · source: ziwei-doushu (public domain)
                     </p>
                 </header>
 
                 <form className="mb-6 flex gap-2" action="/library">
                     <input name="q" defaultValue={query} placeholder="搜索原文 · e.g. 七杀朝斗, 化忌, 夫妻"
-                        className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#C8A75B] focus:outline-none" />
-                    <button className="rounded-lg bg-[#111827] px-4 py-2 text-sm font-semibold text-[#C8A75B]">Search</button>
+                        className="shunshi-input flex-1" />
+                    <button className="shunshi-btn-primary">Search</button>
                 </form>
 
                 {query ? (
                     <section className="space-y-3">
                         <h2 className="text-sm font-semibold text-slate-500">{hits.length} result(s) for 「{query}」</h2>
                         {hits.map((h) => (
-                            <Link key={h.paragraphId} href={`/library?book=${h.bookSlug}#${h.paragraphId}`} className="block rounded-xl border border-slate-200 bg-white p-4 hover:border-[#C8A75B]">
+                            <Link key={h.paragraphId} href={`/library?book=${h.bookSlug}#${h.paragraphId}`} className="shunshi-panel block transition hover:border-[var(--gold)]">
                                 <div className="mb-1 text-xs text-[#C8A75B]">{h.bookTitle} · {h.chapterTitle}</div>
                                 {/* snippet is HTML-escaped by searchClassics; only <mark> is injected */}
                                 <p className="leading-relaxed [&_mark]:bg-amber-100" dangerouslySetInnerHTML={{ __html: h.snippet }} />
@@ -47,8 +48,8 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
                         <p className="mb-6 text-sm text-slate-500">{book.dynasty} · {book.author} — {book.intro}</p>
                         {book.chapters.map((c) => (
                             <section key={c.title} className="mb-6">
-                                <h3 className="mb-2 border-l-4 border-[#C8A75B] pl-2 font-semibold">{c.title}{c.subtitle ? ` · ${c.subtitle}` : ""}</h3>
-                                <div className="space-y-2 rounded-xl bg-white p-4">
+                                <h3 className="mb-2 text-[var(--navy)] font-semibold">{c.title}{c.subtitle ? ` · ${c.subtitle}` : ""}</h3>
+                                <div className="space-y-2 shunshi-panel">
                                     {c.paragraphs.map((p) => <p key={p.id} id={p.id} className="leading-relaxed">{p.text}</p>)}
                                 </div>
                             </section>
@@ -57,7 +58,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
                 ) : (
                     <section className="grid gap-4 sm:grid-cols-3">
                         {ALL_BOOKS.map((b) => (
-                            <Link key={b.slug} href={`/library?book=${b.slug}`} className="rounded-xl border border-slate-200 bg-white p-4 hover:border-[#C8A75B]">
+                            <Link key={b.slug} href={`/library?book=${b.slug}`} className="shunshi-panel block transition hover:border-[var(--gold)]">
                                 <div className="font-display text-lg font-bold">{b.title}</div>
                                 <div className="mt-1 text-xs text-slate-500">{b.dynasty} · {b.author}</div>
                                 <p className="mt-2 text-sm text-slate-600">{b.intro}</p>
