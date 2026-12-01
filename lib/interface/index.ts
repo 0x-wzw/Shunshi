@@ -9,7 +9,7 @@
  * never converts a conditional tendency into a verdict. It is browser-safe (pure TS).
  */
 
-import { castQimen, readout as qimenReadout, type QimenInput, type QimenQuestion } from '../qimen';
+import { castQimen, readout as qimenReadout, DIRECTION_EN, type QimenInput, type QimenQuestion } from '../qimen';
 import { castLiuyao, readout as liuyaoReadout, type CastInput, type QuestionCategory } from '../liuyao';
 import type { ActionOutcome } from '../divination/shengbei';
 import { verdict, type Verdict } from '../divination/verdict';
@@ -52,7 +52,7 @@ export function timingActionInterface(input: InterfaceInput): TimingActionInterf
     ? 'Qimen: no support at the 用神 palace — hold for a better window.'
     : '奇门：用神宫无支持，时机宜守候。');
   else if (qimenView.timing === '有利窗口') synthesis.push(isEn
-    ? `Qimen: a favourable window toward ${qimenView.direction}.`
+    ? `Qimen: a favourable window toward ${DIRECTION_EN[qimenView.direction] ?? qimenView.direction}.`
     : `奇门：${qimenView.direction}方见到有利窗口。`);
   else synthesis.push(isEn ? 'Qimen: conditions are neutral — direction only.' : '奇门：条件平平，方向参考为主。');
 

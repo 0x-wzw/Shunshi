@@ -221,6 +221,12 @@ export interface QimenReadout {
   caveat: string;
 }
 
+/** English glosses for 九宫 directions, used by the multilingual interface. */
+export const DIRECTION_EN: Record<string, string> = {
+  '北': 'North', '西南': 'Southwest', '东': 'East', '东南': 'Southeast', '中': 'Centre',
+  '西北': 'Northwest', '西': 'West', '东北': 'Northeast', '南': 'South',
+};
+
 /** 用神宫 selection by question type: door first, then star/god support. */
 const QUESTION_PALACE: Record<QimenQuestion, number> = {
   action: 1, contact: 3, publish: 9, travel: 8, negotiate: 6, wait: 7,
