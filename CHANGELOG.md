@@ -9,6 +9,38 @@ to `main` and publishes any version here that has no tag yet:
 
 To ship a release: bump `package.json`, add its section at the top, merge to `main`.
 
+## v5.0.0 — 奇门 × 六爻 · the timing ↔ action interface
+
+A major capability release. Two new deterministic engines sit beside the existing 时势 score and 打圣杯,
+so the question **"is now the moment?"** and the question **"should I move?"** are answered separately,
+then composed. Both are pure TypeScript and run in the browser.
+
+### What is new
+
+**奇门遁甲 — 时家奇门 · 转盘拆补法**
+- Freeze the asking moment in civil time → 节气, 阴阳遁, 局数, 旬首.
+- Full 九宫: 天地盘干, 九星, 八门, 八神, 值符/值使, 空亡, 驿马.
+- 用神宫 gives a **direction and timing window** — where to look, when to move.
+- Method: 《奇门遁甲统宗》卷一; 节气 boundaries cross-checked with 香港天文台. One school only; civil time, not 真太阳时.
+
+**六爻 — 纳甲 / 京房 金钱卦**
+- Six frozen coin results (6/7/8/9, 初爻→上爻) → 本卦, 变卦, 动爻.
+- Full layers: 纳甲干支, 五行, 六亲, 六兽, 世应, 旬空, 伏神, 月日旺衰, 生克冲合.
+- 用神 by question category → **推进 / 等待 / 补充资料 / 调整做法**, with evidence shown.
+- Method: 《增删卜易》. 六冲/六合 are conditional labels, never verdicts.
+
+**The interface**
+`POST /api/timing-action` composes 奇门 (where / when), 六爻 (whether), the existing 时势 score
+and 打圣杯 into the same six-cell 顺势 verdict. The two new layers explain the verdict; they do not
+override it. Every chart fact is computed from frozen inputs — no re-casting, no AI, no randomness.
+
+### Boundaries
+- Charts are deterministic facts; readings are conditional trends, not predictions.
+- Qimen uses civil time; if a reading needs 真太阳时, use the existing Shunshi time layer instead.
+- Medical, legal, financial and safety decisions rely on real-world evidence and professional advice.
+
+**Full changes:** this release.
+
 ## v4.1.2 — Maintenance: canonical proverb citation & repository hygiene
 
 Documentation and packaging only. No change to readings, charts, scoring or app behaviour.

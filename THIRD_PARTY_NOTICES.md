@@ -32,6 +32,12 @@ SOFTWARE.
 The classical texts in `lib/classics/data/` (《紫微斗数全书》《紫微斗数全集》《骨髓赋》) are
 in the public domain.
 
+The 奇门 and 六爻 engines in `lib/qimen` and `lib/liuyao` implement public classical methods.
+Method references: 《奇门遁甲统宗》卷一 (值符值使次序, 伏吟反吟, 五不遇时) and 《增删卜易》
+(六合/六冲 语境, 世应, 动变回头生克). Both are public-domain texts. The 二十四节气 reference is
+香港天文台's published solar-term table, used only to cross-check the clock layer. Method descriptions
+on openfate.ai were consulted for scope and boundary wording; no code was copied from that service.
+
 ### Interpretation dataset v4.0 — CC BY 4.0 (fetched at runtime, not committed)
 
 `npm run readings:fetch` downloads https://github.com/Renhuai123/ziwei-doushu/releases/tag/v4.0-13d

@@ -59,6 +59,26 @@ Other pages: `/luopan` (罗盘) · `/ziwei` (full chart, readings, decision timi
 
 ---
 
+## Timing × Action — 奇门 · 六爻 · 顺势
+
+Two more ways to read the same decision, each answering a different question.
+
+| Layer | Answers | What it reads |
+|---|---|---|
+| **时势** (existing) | Is this the moment? | 八字 × 紫微 × 当下卦 → timing score |
+| **奇门遁甲** | Where, and when? | 时家奇门 九宫 — 门, 星, 神, 干, 值符值使, 空亡, 驿马 |
+| **六爻** | Do conditions support acting? | 纳甲卦盘 — 动爻, 六亲, 世应, 旬空, 月日旺衰 |
+| **打圣杯** | Is this action itself sound? | three moon-block throws |
+
+奇门 gives a **direction and window**. 六爻 gives an **act / hold tendency** with its evidence.
+Both are computed from frozen inputs — no AI re-casting, no hidden weights — and they explain the
+six-cell 顺势 verdict without overriding it. Charts are facts; readings are conditional trends.
+
+`POST /api/timing-action` exposes the composed interface. The engines live in `lib/qimen`, `lib/liuyao`
+and `lib/interface` — pure TypeScript, browser-safe.
+
+---
+
 ## What is Shunshi?
 
 **Shunshi** (顺势) means "follow the momentum" — a Chinese principle of aligning action with the flow of time rather than forcing against it. This platform bridges classical temporal wisdom with modern decision science:
