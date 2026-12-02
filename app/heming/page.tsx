@@ -55,17 +55,19 @@ export default function HemingPage() {
     );
 
     return (
-        <div className="min-h-screen bg-[#F8FAFC]">
-            <main className="mx-auto max-w-5xl px-4 py-8 text-[#111827]">
-                <header className="mb-6 border-b-2 border-[#C8A75B] pb-4">
-                    <h1 className="font-display text-3xl font-bold">合盘 · Compatibility</h1>
-                    <p className="mt-1 text-sm text-slate-500">Co-founder, JV or board partner (business) · spouse (marriage). Classical five-step method; every factor shown.</p>
+        <div className="min-h-screen">
+            <main className="mx-auto max-w-5xl px-4 py-8 text-[var(--fg)]">
+                <header className="mb-8 border-b border-[var(--border)] pb-4">
+                    <h1 className="font-serif-cn text-4xl font-bold text-[var(--navy)]">合盘</h1>
+                    <p className="mt-2 font-display text-sm text-[var(--gold)]">Compatibility</p>
+                    <p className="mt-2 max-w-measure text-sm text-[var(--muted)]">Co-founder, JV or board partner (business) · spouse (marriage). Classical five-step method; every factor shown.</p>
                 </header>
 
                 <div className="mb-4 flex gap-2">
                     {(["business", "marriage"] as const).map((m) => (
                         <button key={m} onClick={() => setMode(m)}
-                            className={`rounded-lg px-4 py-2 text-sm font-semibold ${mode === m ? "bg-[#C8A75B] text-[#111827]" : "bg-white text-slate-600 ring-1 ring-slate-300"}`}>
+                            className={`px-4 py-2 text-sm font-semibold ${mode === m ? "bg-[var(--gold)] text-[var(--navy)]" : "bg-white text-[var(--muted)] ring-1 ring-[var(--border)]"}`}
+                            style={{ borderRadius: 2 }}>
                             {m === "business" ? "Business 事业合伙" : "Marriage 婚姻"}
                         </button>
                     ))}
@@ -75,7 +77,7 @@ export default function HemingPage() {
                     {personForm("B", b, setB)}
                 </div>
                 <button onClick={run} disabled={loading}
-                    className="mt-4 w-full rounded-lg bg-[#C8A75B] px-4 py-2 text-sm font-semibold text-[#111827] disabled:opacity-50">
+                    className="shunshi-btn-primary mt-4 w-full disabled:opacity-50">
                     {loading ? "Analysing…" : "Run 合盘"}
                 </button>
                 {error && <p className="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}

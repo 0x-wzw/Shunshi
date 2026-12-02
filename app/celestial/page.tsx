@@ -36,14 +36,15 @@ function CelestialPageInner() {
     ];
 
     return (
-        <div className="min-h-screen bg-[#F8FAFC] py-8 px-4">
+        <div className="min-h-screen py-8 px-4">
             <div className="max-w-7xl mx-auto">
                 {/* Header */}
-                <div className="mb-8">
-                    <h1 className="text-4xl font-black text-slate-900 mb-2">
-                        Astrum Harmonis
+                <div className="mb-8 border-b border-[var(--border)] pb-4">
+                    <h1 className="font-serif-cn text-4xl font-bold text-[var(--navy)]">
+                        天象
                     </h1>
-                    <p className="text-slate-500">
+                    <p className="mt-2 font-display text-sm text-[var(--gold)]">Astrum Harmonis</p>
+                    <p className="mt-2 text-sm text-[var(--muted)]">
                         Celestial computations and planetary ephemeris
                     </p>
                 </div>
@@ -55,12 +56,12 @@ function CelestialPageInner() {
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id)}
                             className={`
-                                px-6 py-3 rounded-xl font-bold text-sm transition-all whitespace-nowrap
+                                px-5 py-2.5 text-sm font-semibold transition-all whitespace-nowrap
                                 ${activeTab === tab.id
-                                    ? 'bg-slate-900 text-white'
-                                    : 'bg-white text-slate-600 hover:bg-slate-100'
-                                }
-                            `}
+                                    ? 'bg-[var(--navy)] text-[var(--gold)]'
+                                    : 'bg-white text-[var(--muted)] hover:bg-white/80'
+                                }`}
+                            style={{ borderRadius: 2 }}
                         >
                             {tab.label}
                         </button>

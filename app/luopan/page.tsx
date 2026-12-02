@@ -19,22 +19,23 @@ export default function LuopanPage() {
     const y = Number(year);
     const kua = useMemo(() => (Number.isInteger(y) && y >= 1900 && y <= 2100 ? kuaReading(early ? y - 1 : y, gender) : null), [y, gender, early]);
     const fs = kua && facing !== null ? fengshuiFactor(kua, facing) : null;
-    const input = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#C8A75B] focus:outline-none";
+    const input = "shunshi-input";
 
     return (
-        <main className="mx-auto max-w-3xl px-4 py-6 text-[#111827]">
-            <header className="mb-5 border-b-2 border-[#C8A75B] pb-3">
-                <h1 className="font-serif-cn text-3xl font-bold text-[#0B1B33]">罗盘 · Luopan</h1>
-                <p className="mt-1 text-sm text-slate-500">手机罗盘测坐向，定位看此地真太阳时；填出生年可叠加你的八宅吉凶方。</p>
+        <main className="mx-auto max-w-3xl px-4 py-8 text-[var(--fg)]">
+            <header className="mb-8 border-b border-[var(--border)] pb-4">
+                <h1 className="font-serif-cn text-4xl font-bold text-[var(--navy)]">罗盘</h1>
+                <p className="mt-2 font-display text-sm text-[var(--gold)]">Luopan</p>
+                <p className="mt-2 max-w-measure text-sm text-[var(--muted)]">手机罗盘测坐向，定位看此地真太阳时；填出生年可叠加你的八宅吉凶方。</p>
             </header>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-4">
+            <section className="shunshi-panel">
                 <Luopan kua={kua} onCapture={setFacing} captured={facing} />
             </section>
 
             <section className="mt-4 grid gap-4 md:grid-cols-2">
-                <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                    <h2 className="mb-2 font-serif-cn font-bold text-[#0B1B33]">命卦</h2>
+                <div className="shunshi-panel">
+                    <h2 className="mb-2 font-serif-cn font-bold text-[var(--navy)]">命卦</h2>
                     <div className="flex flex-wrap items-center gap-2 text-sm">
                         <input className={`${input} w-28`} inputMode="numeric" placeholder="出生年" value={year} onChange={(e) => setYear(e.target.value.replace(/\D/g, "").slice(0, 4))} />
                         <select className={input} value={gender} onChange={(e) => setGender(e.target.value as "male" | "female")}>
@@ -58,12 +59,12 @@ export default function LuopanPage() {
                     )}
                     {!fs && facing !== null && <p className="mt-3 text-xs text-slate-500">已记录 {zuoXiang(facing).label}。填出生年以判断宅命相配。</p>}
                 </div>
-                <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                    <h2 className="mb-2 font-serif-cn font-bold text-[#0B1B33]">位置</h2>
+                <div className="shunshi-panel">
+                    <h2 className="mb-2 font-serif-cn font-bold text-[var(--navy)]">位置</h2>
                     <LocationPin pin={pin} onPin={setPin} />
                 </div>
             </section>
-            <p className="mt-4 text-[11px] text-slate-400">传感器与定位需在 HTTPS 下、并由你授权；数据只在本机使用，不上传。</p>
+            <p className="mt-4 text-[11px] text-[var(--muted)]">传感器与定位需在 HTTPS 下、并由你授权；数据只在本机使用，不上传。</p>
         </main>
     );
 }

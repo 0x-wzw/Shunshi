@@ -98,19 +98,20 @@ export default function ZiweiPage() {
         return m;
     }, [data]);
 
-    const input = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#111827] focus:border-[#C8A75B] focus:outline-none";
+    const input = "shunshi-input";
 
     return (
-        <div className="min-h-screen bg-[#F8FAFC]">
-        <main className="mx-auto max-w-6xl px-4 py-8 text-[#111827]">
-            <header className="mb-6 border-b-2 border-[#C8A75B] pb-4">
-                <h1 className="font-display text-3xl font-bold">紫微斗数 · Zi Wei Dou Shu</h1>
-                <p className="mt-1 text-sm text-slate-500">
+        <div className="min-h-screen">
+        <main className="mx-auto max-w-6xl px-4 py-8 text-[var(--fg)]">
+            <header className="mb-8 border-b border-[var(--border)] pb-4">
+                <h1 className="font-serif-cn text-4xl font-bold text-[var(--navy)]">紫微斗数</h1>
+                <p className="mt-2 font-display text-sm text-[var(--gold)]">Zi Wei Dou Shu</p>
+                <p className="mt-2 max-w-measure text-sm text-[var(--muted)]">
                     True-solar-time charting with historical clock offsets. Engine: ziwei-doushu (MIT), integrated into Shunshi.
                 </p>
             </header>
 
-            <section className="mb-6 grid gap-3 rounded-xl bg-[#111827] p-4 text-white sm:grid-cols-2 lg:grid-cols-6">
+            <section className="mb-6 grid gap-3 bg-[var(--ink)] p-5 text-white sm:grid-cols-2 lg:grid-cols-6" style={{ borderRadius: 2 }}>
                 <label className="text-xs">Date
                     <input type="date" className={input} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
                 </label>

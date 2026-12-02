@@ -62,15 +62,16 @@ export default function Home() {
     ];
 
     return (
-        <main className="min-h-screen flex items-center justify-center p-6 bg-[#F8FAFC]">
+        <main className="min-h-screen flex items-center justify-center p-6">
             <div className="max-w-xl w-full">
-                <div className="bg-white rounded-[2.5rem] shadow-[0_8px_40px_-12px_rgba(0,0,0,0.08)] border border-slate-100 overflow-hidden">
-                    <div className="p-10 md:p-14 text-center border-b border-slate-50">
-                        <h1 className="text-3xl md:text-4xl font-black text-slate-900 mb-3 tracking-tight">
-                            Generate Your Destiny Report
+                <div className="shunshi-panel overflow-hidden shadow-[0_18px_50px_-28px_rgba(7,21,38,0.35)]">
+                    <div className="border-b border-[var(--border)] p-8 text-center md:p-12">
+                        <h1 className="mb-2 font-serif-cn text-3xl font-bold text-[var(--navy)] md:text-4xl">
+                            八字报告
                         </h1>
-                        <p className="text-slate-500 font-medium text-sm tracking-tight">
-                            Enter Gregorian Birth Data • Instant Lunar Conversion
+                        <p className="font-display text-sm text-[var(--gold)]">Destiny report</p>
+                        <p className="mt-2 text-sm text-[var(--muted)]">
+                            Enter Gregorian birth data · instant lunar conversion
                         </p>
                     </div>
 
