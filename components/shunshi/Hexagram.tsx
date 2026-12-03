@@ -83,7 +83,7 @@ function Row({ upper, marks, onPick, selected }: { upper: (typeof XIANTIAN_ORDER
                     <button key={lower} type="button" onClick={() => onPick?.(h)}
                         title={`${h.number}. ${h.fullName} — ${h.divination}`}
                         className={`flex aspect-square flex-col items-center justify-center border text-[var(--navy)] transition hover:border-[var(--gold)] ${isMoment ? "" : "bg-white/80"} ${selected === h.number ? "border-[var(--gold)]" : "border-[var(--border)]"} ${cls}`}
-                        style={{ borderRadius: 2 }}>
+                        style={{ borderRadius: 10 }}>
                         <span className="text-base leading-none sm:text-2xl">{h.glyph}</span>
                         <span className={`mt-0.5 font-serif-cn text-[9px] leading-none sm:text-[11px] ${isMoment ? "text-white" : "text-[var(--muted)]"}`}>{h.name}</span>
                     </button>

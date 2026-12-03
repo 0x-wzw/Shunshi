@@ -67,7 +67,7 @@ export default function HemingPage() {
                     {(["business", "marriage"] as const).map((m) => (
                         <button key={m} onClick={() => setMode(m)}
                             className={`px-4 py-2 text-sm font-semibold ${mode === m ? "bg-[var(--gold)] text-[var(--navy)]" : "bg-white text-[var(--muted)] ring-1 ring-[var(--border)]"}`}
-                            style={{ borderRadius: 2 }}>
+                            style={{ borderRadius: 10 }}>
                             {m === "business" ? "Business 事业合伙" : "Marriage 婚姻"}
                         </button>
                     ))}

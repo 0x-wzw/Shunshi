@@ -104,7 +104,7 @@ export function CupRitual({ onComplete, disabled }: { onComplete: (r: ShengbeiRe
             </div>
             <div className="mt-4 flex flex-wrap gap-2" aria-live="polite">
                 {throws.map((t, i) => (
-                    <span key={i} className={`animate-rise border px-3 py-1 text-sm font-semibold ${THROW_STYLE[t]}`} style={{ borderRadius: 2 }}>{t}</span>
+                    <span key={i} className={`animate-rise border px-3 py-1 text-sm font-semibold ${THROW_STYLE[t]}`} style={{ borderRadius: 10 }}>{t}</span>
                 ))}
             </div>
         </div>

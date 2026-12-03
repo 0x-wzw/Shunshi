@@ -143,8 +143,8 @@ export default function ShunshiApp() {
                         </p>
                         <div className="hero-enter-delay-2 mt-9 flex flex-wrap items-center gap-4">
                             <button type="button"
-                                className="border border-[var(--gold)] bg-[var(--gold)] px-8 py-3.5 text-base font-semibold tracking-wide text-[var(--ink)] transition hover:brightness-110 active:scale-[0.98]"
-                                style={{ borderRadius: 2 }}
+                                className="group inline-flex items-center gap-3 rounded-full border border-[var(--gold)] bg-[var(--gold)] px-7 py-3.5 text-base font-semibold tracking-wide text-[var(--ink)] transition duration-300 hover:brightness-110 active:scale-[0.98]"
+                                style={{ borderRadius: 10 }}
                                 onClick={() => askRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}>
                                 {isEn ? "Begin the reading" : "开始问事"}
                             </button>
@@ -173,7 +173,7 @@ export default function ShunshiApp() {
             </header>
 
             {reading && (
-                <div className="sticky top-[57px] z-30 border-b border-[var(--border)] bg-[var(--mist)]/90 backdrop-blur-md">
+                <div className="sticky top-[76px] z-30 border-b border-[var(--border)] bg-[var(--mist)]/92 backdrop-blur-md">
                     <ol className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 py-2.5">
                         {STEPS.map((s, i) => {
                             const reached = i <= step || (i === 5 && !!reading && !!final);
@@ -191,7 +191,7 @@ export default function ShunshiApp() {
                                                     ? "text-[var(--navy)] hover:bg-white/60"
                                                     : "text-[var(--muted)]"
                                         }`}
-                                        style={{ borderRadius: 2 }}>
+                                        style={{ borderRadius: 10 }}>
                                         <span className={`font-serif-cn text-xs ${current ? "text-[var(--gold)]" : "text-[var(--gold)]/80"}`}>
                                             {["一", "二", "三", "四", "五", "六"][i]}
                                         </span>
@@ -205,11 +205,11 @@ export default function ShunshiApp() {
             )}
 
             <div className="mx-auto max-w-6xl space-y-12 px-4 pt-8 sm:space-y-16 sm:pt-10">
-                <form ref={askRef} id="ask" onSubmit={read} className="shunshi-panel scroll-mt-28 shadow-[0_18px_50px_-28px_rgba(7,21,38,0.35)]">
+                <form ref={askRef} id="ask" onSubmit={read} className="shunshi-panel scroll-mt-40">
                     <SectionTitle n="一" zh="问 · 生辰与所问" en="Ask · birth moment and question" />
-                    <label className="mt-4 block text-xs font-semibold tracking-wide text-[var(--muted)]">
+                    <label className="mt-5 block text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--muted)]">
                         {isEn ? "The action you are weighing" : "所问之事 · The action you are weighing"}
-                        <textarea required maxLength={500} rows={3} className="shunshi-input mt-2 text-base leading-relaxed" value={form.question}
+                        <textarea required maxLength={500} rows={3} className="shunshi-input mt-2.5 text-base leading-relaxed" value={form.question}
                             placeholder={isEn
                                 ? "e.g. Should I accept the subsidiary MD role this quarter?"
                                 : "例：我是否应在本季度接任上市子公司的董事经理？"}
@@ -217,28 +217,28 @@ export default function ShunshiApp() {
                     </label>
 
                     <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                        <label className="text-xs font-semibold tracking-wide text-[var(--muted)]">
+                        <label className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
                             {isEn ? "Birth date" : "出生日期"}
                             <input type="date" required className="shunshi-input mt-1.5" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
                         </label>
-                        <label className="text-xs font-semibold tracking-wide text-[var(--muted)]">
+                        <label className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
                             {isEn ? "Birth time (clock)" : "出生时间（钟表）"}
                             <input type="time" required className="shunshi-input mt-1.5" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} />
                         </label>
-                        <label className="text-xs font-semibold tracking-wide text-[var(--muted)]">
+                        <label className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
                             {isEn ? "Gender" : "性别"}
                             <select className="shunshi-input mt-1.5" value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })}>
                                 <option value="male">{isEn ? "Male" : "男 Male"}</option>
                                 <option value="female">{isEn ? "Female" : "女 Female"}</option>
                             </select>
                         </label>
-                        <label className="text-xs font-semibold tracking-wide text-[var(--muted)]">
+                        <label className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
                             {isEn ? "Moment of asking" : "问事时刻"}
                             <input type="datetime-local" className="shunshi-input mt-1.5" value={form.when} onChange={(e) => setForm({ ...form, when: e.target.value })} />
                         </label>
                     </div>
 
-                    <label className="mt-4 block text-xs font-semibold tracking-wide text-[var(--muted)]">
+                    <label className="mt-5 block text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--muted)]">
                         {isEn ? "Birthplace (true solar time)" : "出生地（真太阳时）"}
                         <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
                             <input placeholder={isEn ? "Search" : "搜索 Search"} className="shunshi-input sm:w-40" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -250,8 +250,8 @@ export default function ShunshiApp() {
                         </div>
                     </label>
 
-                    <div className="mt-5 border border-dashed border-[var(--border)] p-3" style={{ borderRadius: 2 }}>
-                        <button type="button" className="flex w-full items-center justify-between text-left text-xs font-semibold tracking-wide text-[var(--muted)]"
+                    <div className="mt-5 border border-dashed border-[var(--border)] p-3" style={{ borderRadius: 10 }}>
+                        <button type="button" className="flex w-full items-center justify-between text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]"
                             onClick={() => setShowPin((v) => !v)} aria-expanded={showPin}>
                             <span>{isEn ? "Asking location (optional) · true solar for the moment hexagram" : "问事所在地（可选）· 以此地真太阳时起当下卦"}</span>
                             <span className="text-[var(--gold)]">{showPin || pin ? "▾" : "▸"}</span>
@@ -266,12 +266,12 @@ export default function ShunshiApp() {
                     <button disabled={loading} className="shunshi-btn-primary mt-6 w-full py-3.5 text-base">
                         {loading ? (isEn ? "Casting…" : "推演中…") : (isEn ? "Read the moment" : "起盘 · Read the moment")}
                     </button>
-                    {error && <p className="mt-3 border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700" style={{ borderRadius: 2 }}>{error}</p>}
+                    {error && <p className="mt-3 border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700" style={{ borderRadius: 10 }}>{error}</p>}
                 </form>
 
                 {reading && (
                     <>
-                        <section ref={chartsRef} className="animate-rise scroll-mt-28">
+                        <section ref={chartsRef} className="animate-rise scroll-mt-40">
                             <SectionTitle n="二" zh="命 · 八字 紫微 命卦" en="Chart · Bazi, Zi Wei, natal hexagram" />
                             <p className="mb-6 max-w-measure text-sm text-[var(--muted)]">
                                 {isEn ? "True solar" : "真太阳时"} {reading.time.trueSolar}（{reading.time.shichen}）· {reading.time.notes.join(" · ")}
@@ -283,7 +283,7 @@ export default function ShunshiApp() {
                                     {(["年", "月", "日", "时"] as const).map((l, i) => {
                                         const p = reading.bazi.pillars[i];
                                         return (
-                                            <div key={l} className={`py-3 ${i === 2 ? "bg-[color-mix(in_srgb,var(--gold)_14%,transparent)] ring-1 ring-[var(--gold)]" : "bg-white/50"}`} style={{ borderRadius: 2 }}>
+                                            <div key={l} className={`py-3 ${i === 2 ? "bg-[color-mix(in_srgb,var(--gold)_14%,transparent)] ring-1 ring-[var(--gold)]" : "bg-white/50"}`} style={{ borderRadius: 10 }}>
                                                 <div className="text-[10px] tracking-wider text-[var(--muted)]">{l}{isEn ? "" : "柱"}</div>
                                                 <div className={`font-serif-cn text-3xl font-bold sm:text-4xl ${EL_TEXT[STEM_EL[p[0]]]}`}>{p[0]}</div>
                                                 <div className={`font-serif-cn text-3xl font-bold sm:text-4xl ${EL_TEXT[BRANCH_EL[p[1]]]}`}>{p[1]}</div>
@@ -313,7 +313,7 @@ export default function ShunshiApp() {
                                         </p>
                                         <div className="mt-2 flex flex-wrap gap-1.5">
                                             {reading.ziwei.patterns.map((p) => (
-                                                <span key={p} className="bg-[var(--mist-deep)] px-2 py-0.5 text-[11px] text-[var(--navy)]" style={{ borderRadius: 2 }}>{p}</span>
+                                                <span key={p} className="bg-[var(--mist-deep)] px-2 py-0.5 text-[11px] text-[var(--navy)]" style={{ borderRadius: 10 }}>{p}</span>
                                             ))}
                                         </div>
                                         <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">{reading.ziwei.emphasis}</p>
@@ -329,7 +329,7 @@ export default function ShunshiApp() {
                                     <p className="mt-1 text-xs text-[var(--muted)]">{reading.kua.group} · {isEn ? "Element" : "五行"}{reading.kua.element}</p>
                                     <ul className="mt-3 grid grid-cols-2 gap-1 text-xs">
                                         {reading.kua.directions.map((d) => (
-                                            <li key={d.name} title={d.meaning} className={`px-2 py-1.5 ${d.auspicious ? "bg-[color-mix(in_srgb,var(--gold)_16%,transparent)] text-[#7A5C14]" : "bg-white/60 text-[var(--muted)]"}`} style={{ borderRadius: 2 }}>
+                                            <li key={d.name} title={d.meaning} className={`px-2 py-1.5 ${d.auspicious ? "bg-[color-mix(in_srgb,var(--gold)_16%,transparent)] text-[#7A5C14]" : "bg-white/60 text-[var(--muted)]"}`} style={{ borderRadius: 10 }}>
                                                 <b className="font-serif-cn">{d.name}</b> {d.direction}
                                             </li>
                                         ))}
@@ -346,7 +346,7 @@ export default function ShunshiApp() {
                             </div>
                         </section>
 
-                        <section ref={guaRef} className="animate-rise scroll-mt-28">
+                        <section ref={guaRef} className="animate-rise scroll-mt-40">
                             <SectionTitle n="三" zh="卦 · 六十四卦方阵" en="Hexagram · the 8×8 field" />
                             <div className="grid gap-5 lg:grid-cols-[1.15fr_1fr]">
                                 <div className="shunshi-panel">
@@ -388,10 +388,10 @@ export default function ShunshiApp() {
                             </div>
                         </section>
 
-                        <section ref={cupRef} className="animate-rise scroll-mt-28">
+                        <section ref={cupRef} className="animate-rise scroll-mt-40">
                             <SectionTitle n="四" zh="杯 · 打圣杯问行动" en="Cups · ask about the action" />
                             <div className="shunshi-panel">
-                                <p className="mb-5 border border-[var(--gold)]/35 bg-[color-mix(in_srgb,var(--navy)_6%,transparent)] p-4 font-serif-cn text-sm leading-relaxed text-[var(--navy)]" style={{ borderRadius: 2 }}>
+                                <p className="mb-5 border border-[var(--gold)]/35 bg-[color-mix(in_srgb,var(--navy)_6%,transparent)] p-4 font-serif-cn text-sm leading-relaxed text-[var(--navy)]" style={{ borderRadius: 10 }}>
                                     {isEn
                                         ? <>Silently: “If I act now — {reading.question || "this matter"} — is it sound?” Three 圣杯 endorse; 笑杯 is unclear; 阴杯 declines.</>
                                         : <>默念：「我现在去做 —— {reading.question || "所问之事"} —— 是否可行？」连得三圣杯为允；笑杯为未明；阴杯为否。</>}
@@ -402,10 +402,10 @@ export default function ShunshiApp() {
                         </section>
 
                         {final && cups?.outcome && (
-                            <section ref={verdictRef} className="animate-rise scroll-mt-28">
+                            <section ref={verdictRef} className="animate-rise scroll-mt-40">
                                 <SectionTitle n="五" zh="断 · 行动 × 时机" en="Verdict · action × timing" />
                                 <div className="grid gap-5 lg:grid-cols-[1fr_1.05fr]">
-                                    <div className="relative overflow-hidden bg-[var(--ink)] p-7 text-white sm:p-8" style={{ borderRadius: 2 }}>
+                                    <div className="relative overflow-hidden bg-[var(--ink)] p-7 text-white sm:p-8" style={{ borderRadius: 10 }}>
                                         <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[var(--gold)]/15 blur-3xl" />
                                         <p className="font-display text-xs uppercase tracking-[0.28em] text-[var(--gold)]">{final.english}</p>
                                         <h3 className="mt-2 font-serif-cn text-4xl font-bold text-[var(--gold)] sm:text-5xl">{final.title}</h3>
@@ -414,11 +414,11 @@ export default function ShunshiApp() {
                                             {isEn ? VERDICT_EN[final.key] ?? final.title : final.advice}
                                         </p>
                                         <dl className="mt-6 grid grid-cols-2 gap-3 text-xs">
-                                            <div className="bg-white/5 p-3" style={{ borderRadius: 2 }}>
+                                            <div className="bg-white/5 p-3" style={{ borderRadius: 10 }}>
                                                 <dt className="text-white/45">{isEn ? "Action · cups" : "行 · 圣杯"}</dt>
                                                 <dd className="mt-1 font-serif-cn text-lg">{cups.label}</dd>
                                             </div>
-                                            <div className="bg-white/5 p-3" style={{ borderRadius: 2 }}>
+                                            <div className="bg-white/5 p-3" style={{ borderRadius: 10 }}>
                                                 <dt className="text-white/45">{isEn ? "Timing score" : "时 · 时势分"}</dt>
                                                 <dd className="mt-1 font-serif-cn text-lg">{isEn ? final.band : BAND_LABEL[final.band]}（{reading.timing.score > 0 ? "+" : ""}{reading.timing.score}）</dd>
                                             </div>
@@ -477,7 +477,7 @@ export default function ShunshiApp() {
                             </section>
                         )}
 
-                        <section ref={factorsRef} className="animate-rise scroll-mt-28">
+                        <section ref={factorsRef} className="animate-rise scroll-mt-40">
                             <SectionTitle n="六" zh="因 · 一命二相三风水四积阴德五读书" en="Factors · what you can still move" />
                             <FiveFactors reading={reading} />
                         </section>
@@ -565,7 +565,7 @@ function Row({ label, cells }: { label: string; cells: Array<{ v: { title: strin
             {cells.map((c, i) => (
                 <div key={i}
                     className={`border px-1 py-2 font-serif-cn ${c.on ? "border-[var(--gold)] text-sm font-bold" : "border-[var(--border)] text-[var(--muted)]"}`}
-                    style={{ borderRadius: 2, ...(c.on ? { background: NAVY, color: GOLD } : {}) }}>
+                    style={{ borderRadius: 10, ...(c.on ? { background: NAVY, color: GOLD } : {}) }}>
                     {c.v.title}
                 </div>
             ))}

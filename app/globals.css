@@ -7,13 +7,15 @@
   --navy: #0b1b33;
   --gold: #c8a75b;
   --gold-soft: #e9dcb8;
-  --mist: #e8eef4;
+  --mist: #edf1f6;
   --mist-deep: #d5dee8;
-  --panel: #f4f7fa;
+  --panel: #ffffff;
   --fg: #0f1a2a;
-  --muted: #5a6b7d;
+  --muted: #53657a;
   --border: rgba(11, 27, 51, 0.12);
-  --focus: #c8a75b;
+  --focus: #a8843f;
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --r: 14px;
   --background: var(--mist);
   --foreground: var(--fg);
   --accent-primary: var(--navy);
@@ -52,28 +54,30 @@ body {
   }
 
   .shunshi-panel {
-    @apply border bg-[var(--panel)] p-5 sm:p-6;
+    @apply border bg-[var(--panel)] p-5 shadow-[0_18px_50px_-30px_rgba(7,21,38,0.25)] sm:p-7;
     border-color: var(--border);
-    border-radius: 2px;
+    border-radius: var(--r);
   }
 
   .shunshi-input {
-    @apply w-full border bg-white px-3 py-2.5 text-sm text-[var(--fg)] transition;
-    border-color: color-mix(in srgb, var(--navy) 18%, transparent);
-    border-radius: 2px;
+    @apply w-full border bg-white px-3.5 py-3 text-sm text-[var(--fg)] transition;
+    border-color: color-mix(in srgb, var(--navy) 20%, transparent);
+    border-radius: 9px;
+    min-height: 44px;
   }
 
   .shunshi-input:focus {
     border-color: var(--gold);
     outline: none;
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 28%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 22%, transparent);
   }
 
   .shunshi-btn-primary,
   .shunshi-btn-ghost,
   .shunshi-btn-ritual {
     @apply inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold tracking-wide transition active:scale-[0.98] disabled:opacity-50;
-    border-radius: 2px;
+    border-radius: 9px;
+    transition-timing-function: var(--ease);
   }
 
   .shunshi-btn-primary {

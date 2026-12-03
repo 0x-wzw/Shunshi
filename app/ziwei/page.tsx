@@ -111,7 +111,7 @@ export default function ZiweiPage() {
                 </p>
             </header>
 
-            <section className="mb-6 grid gap-3 bg-[var(--ink)] p-5 text-white sm:grid-cols-2 lg:grid-cols-6" style={{ borderRadius: 2 }}>
+            <section className="mb-6 grid gap-3 bg-[var(--ink)] p-5 text-white sm:grid-cols-2 lg:grid-cols-6" style={{ borderRadius: 10 }}>
                 <label className="text-xs">Date
                     <input type="date" className={input} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
                 </label>

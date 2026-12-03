@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale } from "@/components/LocaleProvider";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 
@@ -19,8 +19,8 @@ const TOOLS = [
 
 function linkClass(active: boolean) {
     return active
-        ? "bg-[var(--gold)] font-semibold text-[var(--navy)]"
-        : "text-white/70 hover:bg-white/5 hover:text-white";
+        ? "bg-[var(--gold)] font-semibold text-[var(--ink)] shadow-[0_2px_12px_rgba(200,167,91,0.25)]"
+        : "text-white/65 hover:bg-white/10 hover:text-white";
 }
 
 export function SiteNav() {
@@ -29,69 +29,61 @@ export function SiteNav() {
     const [open, setOpen] = useState(false);
     const onHome = path === "/";
 
+    useEffect(() => { setOpen(false); }, [path]);
+
     return (
-        <nav className="sticky top-0 z-40 border-b border-[var(--gold)]/30 bg-[var(--ink)]/95 text-white backdrop-blur-md">
-            <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
-                <Link href="/" className="group shrink-0 leading-none" onClick={() => setOpen(false)}>
-                    <span className="font-serif-cn text-xl font-bold tracking-wide text-[var(--gold)] transition group-hover:brightness-110 sm:text-2xl">
-                        顺势
-                    </span>
-                    <span className="ml-2 font-display text-[11px] font-normal tracking-[0.18em] text-white/80 sm:text-xs">
-                        SHUNSHI
-                    </span>
+        <header className="pointer-events-none sticky top-0 z-40 px-3 pt-3 sm:px-6 sm:pt-4">
+            <nav className="pointer-events-auto mx-auto flex max-w-5xl items-center gap-2 rounded-full border border-white/10 px-3 py-2 text-white shadow-[0_16px_44px_-24px_rgba(7,21,38,0.9)] backdrop-blur-xl sm:gap-3 sm:px-4"
+                style={{ backgroundColor: "rgba(7,21,38,0.96)" }}
+                aria-label="Primary">
+                <Link href="/" className="group flex shrink-0 items-baseline gap-2 rounded-full px-2 py-1" onClick={() => setOpen(false)}>
+                    <span className="font-serif-cn text-xl font-bold tracking-[0.14em] text-[var(--gold)] transition group-hover:brightness-110 sm:text-2xl">顺势</span>
+                    <span className="hidden font-display text-[10px] tracking-[0.22em] text-white/70 sm:inline">SHUNSHI</span>
                 </Link>
 
-                <div className="ml-2 hidden items-center gap-1 md:flex">
-                    <Link href={PRIMARY.href} className={`px-3 py-1.5 text-sm transition ${linkClass(onHome)}`} style={{ borderRadius: 2 }}>
+                <span className="hidden h-5 w-px bg-white/15 sm:block" aria-hidden />
+
+                <div className="hidden items-center gap-0.5 md:flex">
+                    <Link href={PRIMARY.href} className={`rounded-full px-3 py-1.5 text-[13px] transition-colors duration-200 ${linkClass(onHome)}`}>
                         {t(PRIMARY.label)}
                     </Link>
                     {TOOLS.map((l) => {
                         const active = path.startsWith(l.href);
                         return (
-                            <Link key={l.href} href={l.href} title={t(l.label)}
-                                className={`px-2.5 py-1.5 text-sm transition ${linkClass(active)}`} style={{ borderRadius: 2 }}>
+                            <Link key={l.href} href={l.href} title={t(l.label)} aria-current={active ? "page" : undefined}
+                                className={`rounded-full px-2.5 py-1.5 text-[13px] transition-colors duration-200 ${linkClass(active)}`}>
                                 {t(l.label)}
                             </Link>
                         );
                     })}
                 </div>
 
-                <div className="ml-auto flex items-center gap-2">
+                <div className="ml-auto flex shrink-0 items-center gap-1.5">
                     <LocaleSwitcher />
-                    <button type="button" className="inline-flex h-9 w-9 items-center justify-center border border-white/20 text-white md:hidden"
-                        style={{ borderRadius: 2 }} aria-expanded={open} aria-label="Menu"
+                    <button type="button" className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white transition-colors hover:bg-white/10 md:hidden"
+                        aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? "Close menu" : "Open menu"}
                         onClick={() => setOpen((v) => !v)}>
-                        <span className="sr-only">Menu</span>
                         <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
-                            {open ? (
-                                <path d="M4 4l10 10M14 4L4 14" stroke="currentColor" strokeWidth="1.6" />
-                            ) : (
-                                <path d="M3 5h12M3 9h12M3 13h12" stroke="currentColor" strokeWidth="1.6" />
-                            )}
+                            {open ? <path d="M4 4l10 10M14 4L4 14" stroke="currentColor" strokeWidth="1.6" />
+                                  : <path d="M3 5h12M3 9h12M3 13h12" stroke="currentColor" strokeWidth="1.6" />}
                         </svg>
                     </button>
                 </div>
-            </div>
+            </nav>
 
             {open && (
-                <div className="border-t border-white/10 px-4 py-3 md:hidden">
-                    <div className="flex flex-col gap-1">
-                        <Link href="/" onClick={() => setOpen(false)}
-                            className={`px-3 py-2.5 text-sm ${linkClass(onHome)}`} style={{ borderRadius: 2 }}>
-                            {t(PRIMARY.label)}
-                        </Link>
-                        {TOOLS.map((l) => {
-                            const active = path.startsWith(l.href);
-                            return (
-                                <Link key={l.href} href={l.href} onClick={() => setOpen(false)}
-                                    className={`px-3 py-2.5 text-sm ${linkClass(active)}`} style={{ borderRadius: 2 }}>
-                                    {t(l.label)}
-                                </Link>
-                            );
-                        })}
+                <nav id="mobile-menu" className="pointer-events-auto mx-auto mt-2 max-w-5xl rounded-2xl border border-white/10 p-3 shadow-2xl backdrop-blur-xl md:hidden"
+                    style={{ backgroundColor: "rgba(7,21,38,0.97)" }}
+                    aria-label="Mobile">
+                    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                        <Link href="/" onClick={() => setOpen(false)} className={`rounded-xl px-3 py-2.5 text-sm ${linkClass(onHome)}`}>{t(PRIMARY.label)}</Link>
+                        {TOOLS.map((l) => (
+                            <Link key={l.href} href={l.href} onClick={() => setOpen(false)}
+                                className={`rounded-xl px-3 py-2.5 text-sm ${linkClass(path.startsWith(l.href))}`}>{t(l.label)}</Link>
+                        ))}
                     </div>
-                </div>
+                </nav>
             )}
-        </nav>
+        </header>
     );
 }

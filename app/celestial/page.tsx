@@ -61,7 +61,7 @@ function CelestialPageInner() {
                                     ? 'bg-[var(--navy)] text-[var(--gold)]'
                                     : 'bg-white text-[var(--muted)] hover:bg-white/80'
                                 }`}
-                            style={{ borderRadius: 2 }}
+                            style={{ borderRadius: 10 }}
                         >
                             {tab.label}
                         </button>
