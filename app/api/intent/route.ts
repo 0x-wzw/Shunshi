@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     const topics = Array.isArray(b.topics) ? b.topics.slice(0, 8).map(String).join(", ") : "";
     const row = [
         new Date().toISOString(), visitorSecretConfigured ? visitorId(req.headers) : "",
-        b.locale === "en" || b.locale === "zh-Hant" ? b.locale : "zh-Hans",
+        b.locale === "en" ? "en" : "zh-Hans",
         question, topics, outcome, band, Number(b.score) || 0, String(b.verdict ?? "").slice(0, 40), String(b.hexagram ?? "").slice(0, 40),
     ];
     after(() => appendRow("Intents", row));

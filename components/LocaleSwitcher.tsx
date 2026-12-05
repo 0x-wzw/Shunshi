@@ -9,7 +9,7 @@ export function LocaleSwitcher() {
             {LOCALES.map((l) => (
                 <button key={l.id} type="button" onClick={() => setLocale(l.id)}
                     aria-pressed={locale === l.id}
-                    title={l.id === "en" ? "English" : l.id === "zh-Hant" ? "繁體中文" : "简体中文"}
+                    title={l.id === "en" ? "English" : "简体中文"}
                     className={`rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide transition-colors duration-200 ${
                         locale === l.id ? "bg-[var(--gold)] text-[var(--ink)]" : "text-white/70 hover:bg-white/10 hover:text-white"}`}
                     style={{ transitionTimingFunction: "var(--ease)" }}>
