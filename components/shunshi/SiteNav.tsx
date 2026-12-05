@@ -37,7 +37,7 @@ export function SiteNav() {
                 style={{ backgroundColor: "rgba(7,21,38,0.96)" }}
                 aria-label="Primary">
                 <Link href="/" className="group flex shrink-0 items-baseline gap-2 rounded-full px-2 py-1" onClick={() => setOpen(false)}>
-                    <span className="font-serif-cn text-xl font-bold tracking-[0.14em] text-[var(--gold)] transition group-hover:brightness-110 sm:text-2xl">顺势</span>
+                    <span className="font-serif-cn text-xl font-bold tracking-[0.14em] text-[var(--gold)] transition group-hover:brightness-110 sm:text-2xl" lang="zh">顺势</span>
                     <span className="hidden font-display text-[10px] tracking-[0.22em] text-white/70 sm:inline">SHUNSHI</span>
                 </Link>
 

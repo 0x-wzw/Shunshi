@@ -5,6 +5,17 @@ import { TRIGRAMS } from "@/lib/iching";
 import { COMPASS_TRIGRAMS, MOUNTAINS_24, mountainAt, norm, smoothHeading, trigramAt, zuoXiang } from "@/lib/divination/five";
 import type { KuaReading } from "@/lib/divination/kua";
 import { calculateTrueSolarTime } from "@/lib/ziwei/true-solar-time";
+import { useLocale } from "@/components/LocaleProvider";
+import { MOUNTAIN_EN } from "@/lib/divination/five";
+import { BAZHAI_EN, BRANCH_PINYIN, DIRECTION_EN, TRIGRAM_EN, trigramEn } from "@/lib/i18n/terms-en";
+
+const useEn = () => useLocale().locale === "en";
+/** "Sheng Qi · Vitality" → "Vitality". */
+const starWord = (name: string) => (BAZHAI_EN[name]?.name ?? name).split(" · ").pop() ?? name;
+function zxEn(deg: number) {
+    const z = zuoXiang(deg);
+    return `Sits ${MOUNTAIN_EN[z.sittingMountain]}, faces ${MOUNTAIN_EN[z.facingMountain]}`;
+}
 
 // ─── Phone compass ─────────────────────────────────────────────────────────
 
@@ -84,8 +95,9 @@ function sector(r1: number, r2: number, from: number, to: number) {
 /** The dial rotates so that its north points to magnetic north; the red pointer is where the phone faces. */
 export function LuopanDial({ heading, kua }: { heading: number; kua?: KuaReading | null }) {
     const star = (t: string) => kua?.directions.find((d) => d.trigram === t);
+    const en = useEn();
     return (
-        <svg viewBox="0 0 320 320" className="mx-auto w-full max-w-[340px] select-none" role="img" aria-label={`罗盘 ${Math.round(heading)}°`}>
+        <svg viewBox="0 0 320 320" className="mx-auto w-full max-w-[340px] select-none" role="img" aria-label={`${en ? "Compass" : "罗盘"} ${Math.round(heading)}°`}>
             <defs>
                 <radialGradient id="lp-wood" cx="50%" cy="50%" r="50%">
                     <stop offset="0%" stopColor="#F4E7C3" /><stop offset="100%" stopColor="#D9BE7A" />
@@ -101,7 +113,7 @@ export function LuopanDial({ heading, kua }: { heading: number; kua?: KuaReading
                 })}
                 {Array.from({ length: 12 }, (_, i) => {
                     const d = i * 30, [x, y] = polar(132, d);
-                    const cardinal = ({ 0: "北", 90: "东", 180: "南", 270: "西" } as Record<number, string>)[d];
+                    const cardinal = (en ? { 0: "N", 90: "E", 180: "S", 270: "W" } : { 0: "北", 90: "东", 180: "南", 270: "西" } as Record<number, string>)[d as 0];
                     return (
                         <text key={d} x={x} y={y} fontSize={cardinal ? 11 : 7} fontWeight={cardinal ? 700 : 400} textAnchor="middle" dominantBaseline="central"
                             fill={d === 0 ? "#9B1C1C" : "#5B4A1E"} transform={`rotate(${d} ${x} ${y})`}>{cardinal ?? d}</text>
@@ -113,7 +125,7 @@ export function LuopanDial({ heading, kua }: { heading: number; kua?: KuaReading
                     return (
                         <g key={m}>
                             <path d={sector(98, 122, c - 7.5, c + 7.5)} fill={i % 2 ? "#EAD9A6" : "#F3E6BE"} stroke="#B89A55" strokeWidth={0.5} />
-                            <text x={x} y={y} fontSize={10} textAnchor="middle" dominantBaseline="central" fill="#0B1B33" className="font-serif-cn" transform={`rotate(${c} ${x} ${y})`}>{m}</text>
+                            <text x={x} y={y} fontSize={en ? 6.5 : 10} textAnchor="middle" dominantBaseline="central" fill="#0B1B33" className={en ? undefined : "font-serif-cn"} transform={`rotate(${c} ${x} ${y})`}>{en ? MOUNTAIN_EN[m] : m}</text>
                         </g>
                     );
                 })}
@@ -126,9 +138,9 @@ export function LuopanDial({ heading, kua }: { heading: number; kua?: KuaReading
                         <g key={t}>
                             <path d={sector(46, 97, c - 22.5, c + 22.5)} fill={fill} stroke="#8A6D2B" strokeWidth={0.8} />
                             <text x={x} y={y} fontSize={13} textAnchor="middle" dominantBaseline="central" fill="#0B1B33" transform={`rotate(${c} ${x} ${y})`}>
-                                {TRIGRAMS[t].symbol}{t}
+                                {TRIGRAMS[t].symbol}{en ? <tspan fontSize={8}> {TRIGRAM_EN[t]?.pinyin}</tspan> : t}
                             </text>
-                            {s && <text x={xs} y={ys} fontSize={9} fontWeight={700} textAnchor="middle" dominantBaseline="central" fill={s.auspicious ? "#0B1B33" : "#64748B"} className="font-serif-cn" transform={`rotate(${c} ${xs} ${ys})`}>{s.name}</text>}
+                            {s && <text x={xs} y={ys} fontSize={en ? 7 : 9} fontWeight={700} textAnchor="middle" dominantBaseline="central" fill={s.auspicious ? "#0B1B33" : "#64748B"} className={en ? undefined : "font-serif-cn"} transform={`rotate(${c} ${xs} ${ys})`}>{en ? starWord(s.name) : s.name}</text>}
                         </g>
                     );
                 })}
@@ -151,36 +163,50 @@ export function Luopan({ kua, onCapture, captured }: { kua?: KuaReading | null; 
     const h = heading ?? 0;
     const zx = zuoXiang(h);
     const s = kua?.directions.find((d) => d.trigram === trigramAt(h));
+    const en = useEn();
     return (
         <div>
             <LuopanDial heading={h} kua={kua} />
             <div className="mt-3 text-center text-sm" aria-live="polite">
-                <p className="font-serif-cn text-lg font-bold text-[#0B1B33]">向{mountainAt(h).name} · {zx.label}</p>
-                <p className="text-xs text-slate-500">
-                    {Math.round(h)}°（磁北）· {TRIGRAMS[trigramAt(h)].direction} {trigramAt(h)}宫{s ? ` · 对你为${s.name}方${s.auspicious ? "（吉）" : "（凶）"}` : ""}
-                </p>
+                {en ? (
+                    <>
+                        <p className="font-display text-lg font-bold text-[#0B1B33]">Facing {MOUNTAIN_EN[mountainAt(h).name]} · {zxEn(h)}</p>
+                        <p className="text-xs text-slate-500">
+                            {Math.round(h)}° (magnetic north) · {DIRECTION_EN[TRIGRAMS[trigramAt(h)].direction]}, {trigramEn(trigramAt(h))} sector{s ? ` · for you this is ${BAZHAI_EN[s.name]?.name ?? s.name} (${s.auspicious ? "good" : "bad"})` : ""}
+                        </p>
+                    </>
+                ) : (
+                    <>
+                        <p className="font-serif-cn text-lg font-bold text-[#0B1B33]">向{mountainAt(h).name} · {zx.label}</p>
+                        <p className="text-xs text-slate-500">
+                            {Math.round(h)}°（磁北）· {TRIGRAMS[trigramAt(h)].direction} {trigramAt(h)}宫{s ? ` · 对你为${s.name}方${s.auspicious ? "（吉）" : "（凶）"}` : ""}
+                        </p>
+                    </>
+                )}
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                 {status !== "active" && (
                     <button type="button" onClick={start} disabled={status === "starting"}
                         className="rounded-lg bg-[#0B1B33] px-4 py-2 text-sm font-semibold text-[#C8A75B] disabled:opacity-50">
-                        {status === "starting" ? "感应中…" : "启用手机罗盘"}
+                        {status === "starting" ? (en ? "Sensing…" : "感应中…") : (en ? "Enable phone compass" : "启用手机罗盘")}
                     </button>
                 )}
                 {onCapture && (
                     <button type="button" onClick={() => onCapture(h)}
-                        className="rounded-lg bg-[#C8A75B] px-4 py-2 text-sm font-semibold text-[#0B1B33]">记录此朝向（大门 / 书桌）</button>
+                        className="rounded-lg bg-[#C8A75B] px-4 py-2 text-sm font-semibold text-[#0B1B33]">{en ? "Record this facing (door / desk)" : "记录此朝向（大门 / 书桌）"}</button>
                 )}
             </div>
             {(status === "unsupported" || status === "denied" || status === "idle") && (
                 <label className="mt-3 block text-center text-xs text-slate-500">
-                    {status === "denied" ? "未获传感器权限，" : status === "unsupported" ? "此设备无罗盘传感器，" : ""}手动转动：
+                    {en
+                        ? <>{status === "denied" ? "Sensor permission denied. " : status === "unsupported" ? "No compass sensor on this device. " : ""}Turn manually:</>
+                        : <>{status === "denied" ? "未获传感器权限，" : status === "unsupported" ? "此设备无罗盘传感器，" : ""}手动转动：</>}
                     <input type="range" min={0} max={359} value={Math.round(h)} onChange={(e) => setManual(Number(e.target.value))} className="ml-2 w-48 align-middle accent-[#C8A75B]" />
                 </label>
             )}
-            {status === "active" && <p className="mt-2 text-center text-[11px] text-slate-400">手机平放，机顶指向所测方向；远离金属与电器以免磁偏。</p>}
+            {status === "active" && <p className="mt-2 text-center text-[11px] text-slate-400">{en ? "Hold the phone flat with its top pointing the way you are measuring; keep away from metal and appliances." : "手机平放，机顶指向所测方向；远离金属与电器以免磁偏。"}</p>}
             {captured !== null && captured !== undefined && (
-                <p className="mt-2 text-center text-xs text-[#7A5C14]">已记录：{zuoXiang(captured).label}（{Math.round(captured)}°）</p>
+                <p className="mt-2 text-center text-xs text-[#7A5C14]">{en ? <>Recorded: {zxEn(captured)} ({Math.round(captured)}°)</> : <>已记录：{zuoXiang(captured).label}（{Math.round(captured)}°）</>}</p>
             )}
         </div>
     );
@@ -194,14 +220,15 @@ export function LocationPin({ pin, onPin }: { pin: Pin | null; onPin: (p: Pin | 
     const [state, setState] = useState<"idle" | "locating" | "error">("idle");
     const [error, setError] = useState<string | null>(null);
     const [now, setNow] = useState(() => new Date());
+    const en = useEn();
     useEffect(() => { const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t); }, []);
 
     function locate() {
-        if (!("geolocation" in navigator)) { setState("error"); setError("此浏览器不支持定位"); return; }
+        if (!("geolocation" in navigator)) { setState("error"); setError(en ? "This browser does not support location" : "此浏览器不支持定位"); return; }
         setState("locating"); setError(null);
         navigator.geolocation.getCurrentPosition(
             (p) => { onPin({ latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy }); setState("idle"); },
-            (e) => { setState("error"); setError(e.code === e.PERMISSION_DENIED ? "未获定位权限" : "定位失败，请重试"); },
+            (e) => { setState("error"); setError(e.code === e.PERMISSION_DENIED ? (en ? "Location permission denied" : "未获定位权限") : (en ? "Could not get location — try again" : "定位失败，请重试")); },
             { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
         );
     }
@@ -219,18 +246,26 @@ export function LocationPin({ pin, onPin }: { pin: Pin | null; onPin: (p: Pin | 
             <div className="flex flex-wrap items-center gap-2">
                 <button type="button" onClick={locate} disabled={state === "locating"}
                     className="rounded-lg border border-[#0B1B33] px-3 py-2 text-sm font-semibold text-[#0B1B33] disabled:opacity-50">
-                    📍 {state === "locating" ? "定位中…" : pin ? "重新定位" : "定位当前位置"}
+                    📍 {state === "locating" ? (en ? "Locating…" : "定位中…") : pin ? (en ? "Locate again" : "重新定位") : (en ? "Use my current location" : "定位当前位置")}
                 </button>
-                {pin && <button type="button" onClick={() => onPin(null)} className="text-xs text-slate-400 underline">清除</button>}
+                {pin && <button type="button" onClick={() => onPin(null)} className="text-xs text-slate-400 underline">{en ? "Clear" : "清除"}</button>}
                 {error && <span className="text-xs text-rose-600">{error}</span>}
             </div>
             {pin && solar && (
                 <div className="mt-3">
+                    {en ? (
+                    <p className="text-xs text-slate-600">
+                        {pin.latitude.toFixed(4)}°, {pin.longitude.toFixed(4)}° (±{Math.round(pin.accuracy)} m) · true solar time here
+                        <b className="mx-1 text-[#0B1B33]">{pad(solar.hour)}:{pad(solar.minute)}</b>
+                        ({BRANCH_PINYIN["子丑寅卯辰巳午未申酉戌亥"[solar.branch]]} hour, {Math.round(solar.totalCorrectionMinutes) > 0 ? "+" : ""}{Math.round(solar.totalCorrectionMinutes)} min vs. the clock)
+                    </p>
+                    ) : (
                     <p className="text-xs text-slate-600">
                         {pin.latitude.toFixed(4)}°, {pin.longitude.toFixed(4)}°（±{Math.round(pin.accuracy)} m）· 此地真太阳时
                         <b className="mx-1 font-serif-cn text-[#0B1B33]">{pad(solar.hour)}:{pad(solar.minute)}</b>
                         （{"子丑寅卯辰巳午未申酉戌亥"[solar.branch]}时，较钟表 {Math.round(solar.totalCorrectionMinutes) > 0 ? "+" : ""}{Math.round(solar.totalCorrectionMinutes)} 分）
                     </p>
+                    )}
                     <iframe title="location" loading="lazy" className="mt-2 h-44 w-full rounded-lg border border-slate-200"
                         src={`https://www.openstreetmap.org/export/embed.html?bbox=${pin.longitude - d},${pin.latitude - d},${pin.longitude + d},${pin.latitude + d}&layer=mapnik&marker=${pin.latitude},${pin.longitude}`} />
                 </div>

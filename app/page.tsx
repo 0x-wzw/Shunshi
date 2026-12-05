@@ -11,12 +11,21 @@ import { CoinToss, CupRitual } from "@/components/shunshi/Ritual";
 import { FiveFactors } from "@/components/shunshi/FiveFactors";
 import { LocationPin, type Pin } from "@/components/shunshi/Luopan";
 import { useLocale } from "@/components/LocaleProvider";
+import { HEXAGRAMS_EN } from "@/lib/i18n/hexagrams-en";
+import {
+    BAZHAI_EN, CUP_OUTCOME_EN, DIRECTION_EN, ELEMENT_EN, FAVOURS_EN, GROUP_EN, STEM_PINYIN, BRANCH_PINYIN,
+    STRENGTH_EN, TIYONG_EN, VERDICT_ADVICE_EN, WUXING_JU_EN, hexagramEn, lunarEn, palaceEn, patternEn, shichenEn, starLabelEn, starShort, trigramEn,
+} from "@/lib/i18n/terms-en";
 
 const EL_COLOR: Record<string, string> = { 木: "bg-emerald-600", 火: "bg-rose-600", 土: "bg-amber-600", 金: "bg-slate-400", 水: "bg-sky-600" };
 const EL_TEXT: Record<string, string> = { 木: "text-emerald-700", 火: "text-rose-700", 土: "text-amber-700", 金: "text-slate-600", 水: "text-sky-700" };
 const STEM_EL: Record<string, string> = { 甲: "木", 乙: "木", 丙: "火", 丁: "火", 戊: "土", 己: "土", 庚: "金", 辛: "金", 壬: "水", 癸: "水" };
 const BRANCH_EL: Record<string, string> = { 子: "水", 丑: "土", 寅: "木", 卯: "木", 辰: "土", 巳: "火", 午: "火", 未: "土", 申: "金", 酉: "金", 戌: "土", 亥: "水" };
 const BAND_LABEL: Record<TimingBand, string> = { favourable: "天时有利", neutral: "时势平平", unfavourable: "天时未至" };
+const BAND_EN: Record<TimingBand, string> = { favourable: "Timing favourable", neutral: "Timing neutral", unfavourable: "Timing not yet right" };
+const NUM_EN: Record<string, string> = { 一: "1", 二: "2", 三: "3", 四: "4", 五: "5", 六: "6" };
+const PILLAR_EN: Record<string, string> = { 年: "Year", 月: "Month", 日: "Day", 时: "Hour" };
+const GATE_EN = "“The first divination answers; asking again and again is disrespect”";
 const STEPS = ["问", "命", "卦", "杯", "断", "因"] as const;
 const VERDICT_EN: Record<string, string> = {
   act: 'Act now', steady: 'Proceed in steps', wait: 'Right move, wrong time',
@@ -95,7 +104,7 @@ export default function ShunshiApp() {
         const remaining = gateRemaining(form.question);
         if (remaining > 0) {
             setError(isEn
-                ? `初筮告，再三渎 — this same question is sealed for ${formatRemaining(remaining)}. Reflect on the earlier verdict, or ask a different question.`
+                ? `${GATE_EN} — this same question is sealed for ${formatRemaining(remaining)}. Reflect on the earlier verdict, or ask a different question.`
                 : `初筮告，再三渎 — 同一事尚需 ${formatRemaining(remaining)} 方可再问。请先三思前断，或另问一事。`);
             askRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
             return;
@@ -269,7 +278,7 @@ export default function ShunshiApp() {
                                         }`}
                                         style={{ borderRadius: 10 }}>
                                         <span className={`font-serif-cn text-xs ${current ? "text-[var(--gold)]" : "text-[var(--gold)]/80"}`}>
-                                            {["一", "二", "三", "四", "五", "六"][i]}
+                                            {isEn ? i + 1 : ["一", "二", "三", "四", "五", "六"][i]}
                                         </span>
                                         <span className="font-serif-cn whitespace-nowrap">{isEn ? STEP_EN[s] : s}</span>
                                     </button>
@@ -321,7 +330,7 @@ export default function ShunshiApp() {
                             <select className="shunshi-input flex-1" value={form.birthplace} onChange={(e) => setForm({ ...form, birthplace: e.target.value })}>
                                 <option value="">{isEn ? "— no correction —" : "— 不校正 —"}</option>
                                 {form.birthplace && !places.some((p) => p.id === form.birthplace) && <option value={form.birthplace}>{form.birthplace}</option>}
-                                {places.map((p) => <option key={p.id} value={p.id}>{p.nameZh} {p.name}</option>)}
+                                {places.map((p) => <option key={p.id} value={p.id}>{isEn ? `${p.name}${p.region ? `, ${p.region}` : ""}` : `${p.nameZh} ${p.name}`}</option>)}
                             </select>
                         </div>
                     </label>
@@ -350,7 +359,9 @@ export default function ShunshiApp() {
                         <section ref={chartsRef} className="animate-rise scroll-mt-40">
                             <SectionTitle n="二" zh="命 · 八字 紫微 命卦" en="Chart · Bazi, Zi Wei, natal hexagram" />
                             <p className="mb-6 max-w-measure text-sm text-[var(--muted)]">
-                                {isEn ? "True solar" : "真太阳时"} {reading.time.trueSolar}（{reading.time.shichen}）· {reading.time.notes.join(" · ")}
+                                {isEn
+                                    ? <>True solar time {reading.time.trueSolar} ({shichenEn(reading.time.shichen)}) · {reading.time.notes.join(" · ")}</>
+                                    : <>真太阳时 {reading.time.trueSolar}（{reading.time.shichen}）· {reading.time.notes.join(" · ")}</>}
                             </p>
 
                             <div className="shunshi-panel">
@@ -360,9 +371,10 @@ export default function ShunshiApp() {
                                         const p = reading.bazi.pillars[i];
                                         return (
                                             <div key={l} className={`py-3 ${i === 2 ? "bg-[color-mix(in_srgb,var(--gold)_14%,transparent)] ring-1 ring-[var(--gold)]" : "bg-white/50"}`} style={{ borderRadius: 10 }}>
-                                                <div className="text-[10px] tracking-wider text-[var(--muted)]">{l}{isEn ? "" : "柱"}</div>
+                                                <div className="text-[10px] tracking-wider text-[var(--muted)]">{isEn ? PILLAR_EN[l] : `${l}柱`}</div>
                                                 <div className={`font-serif-cn text-3xl font-bold sm:text-4xl ${EL_TEXT[STEM_EL[p[0]]]}`}>{p[0]}</div>
                                                 <div className={`font-serif-cn text-3xl font-bold sm:text-4xl ${EL_TEXT[BRANCH_EL[p[1]]]}`}>{p[1]}</div>
+                                                {isEn && <div className="mt-1 text-[10px] leading-tight text-[var(--muted)]">{STEM_PINYIN[p[0]]} {BRANCH_PINYIN[p[1]]}<br />{ELEMENT_EN[STEM_EL[p[0]]]} · {ELEMENT_EN[BRANCH_EL[p[1]]]}</div>}
                                             </div>
                                         );
                                     })}
@@ -371,28 +383,46 @@ export default function ShunshiApp() {
                                     <div className="space-y-1.5">
                                         {Object.entries(reading.bazi.elements).map(([el, n]) => (
                                             <div key={el} className="flex items-center gap-2 text-xs">
-                                                <span className="w-4 font-serif-cn">{el}</span>
+                                                <span className={isEn ? "w-11" : "w-4 font-serif-cn"}>{isEn ? ELEMENT_EN[el] : el}</span>
                                                 <div className="h-2 flex-1 bg-slate-200/80" style={{ borderRadius: 999 }}><div className={`h-2 ${EL_COLOR[el]}`} style={{ width: `${(n / 8) * 100}%`, borderRadius: 999 }} /></div>
                                                 <span className="w-3 text-[var(--muted)]">{n}</span>
                                             </div>
                                         ))}
-                                        <p className="pt-2 text-sm text-[var(--fg)]">
-                                            {isEn ? "Day master" : "日主"}{" "}
-                                            <b className="font-serif-cn">{reading.bazi.dayMaster}{reading.bazi.dayMasterElement}</b>{" "}
-                                            {reading.bazi.strength}，{reading.bazi.favours}
-                                        </p>
+                                        {isEn ? (
+                                            <p className="pt-2 text-sm text-[var(--fg)]">
+                                                Day master <b>{STEM_PINYIN[reading.bazi.dayMaster]} {ELEMENT_EN[reading.bazi.dayMasterElement]}</b> is {STRENGTH_EN[reading.bazi.strength] ?? reading.bazi.strength}: it {FAVOURS_EN[reading.bazi.strength] ?? reading.bazi.favours}.
+                                            </p>
+                                        ) : (
+                                            <p className="pt-2 text-sm text-[var(--fg)]">
+                                                日主{" "}
+                                                <b className="font-serif-cn">{reading.bazi.dayMaster}{reading.bazi.dayMasterElement}</b>{" "}
+                                                {reading.bazi.strength}，{reading.bazi.favours}
+                                            </p>
+                                        )}
                                     </div>
                                     <div>
-                                        <p className="font-serif-cn text-xl font-bold text-[var(--navy)]">{reading.ziwei.mingGong.join(" ") || "命宫空"}</p>
-                                        <p className="mt-1 text-xs text-[var(--muted)]">
-                                            {isEn ? "Ming" : "命宫"} · {reading.ziwei.wuxingJu} · {isEn ? "Ming master" : "命主"}{reading.ziwei.mingZhu} · {isEn ? "Body" : "身主"}{reading.ziwei.shenZhu}
-                                        </p>
+                                        {isEn ? (
+                                            <>
+                                                <p className="text-[10px] uppercase tracking-wider text-[var(--muted)]">Zi Wei · stars in the Life palace</p>
+                                                <p className="font-display text-lg font-bold text-[var(--navy)]">{reading.ziwei.mingGong.map(starLabelEn).join(" · ") || "Life palace empty"}</p>
+                                                <p className="mt-1 text-xs text-[var(--muted)]">
+                                                    {WUXING_JU_EN[reading.ziwei.wuxingJu] ?? reading.ziwei.wuxingJu} · Life ruler {starShort(reading.ziwei.mingZhu ?? "")} · Body ruler {starShort(reading.ziwei.shenZhu ?? "")}
+                                                </p>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <p className="font-serif-cn text-xl font-bold text-[var(--navy)]">{reading.ziwei.mingGong.join(" ") || "命宫空"}</p>
+                                                <p className="mt-1 text-xs text-[var(--muted)]">
+                                                    命宫 · {reading.ziwei.wuxingJu} · 命主{reading.ziwei.mingZhu} · 身主{reading.ziwei.shenZhu}
+                                                </p>
+                                            </>
+                                        )}
                                         <div className="mt-2 flex flex-wrap gap-1.5">
                                             {reading.ziwei.patterns.map((p) => (
-                                                <span key={p} className="bg-[var(--mist-deep)] px-2 py-0.5 text-[11px] text-[var(--navy)]" style={{ borderRadius: 10 }}>{p}</span>
+                                                <span key={p} className="bg-[var(--mist-deep)] px-2 py-0.5 text-[11px] text-[var(--navy)]" style={{ borderRadius: 10 }}>{isEn ? patternEn(p) : p}</span>
                                             ))}
                                         </div>
-                                        <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">{reading.ziwei.emphasis}</p>
+                                        <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">{isEn ? reading.ziwei.emphasisEn : reading.ziwei.emphasis}</p>
                                     </div>
                                 </div>
                             </div>
@@ -400,24 +430,26 @@ export default function ShunshiApp() {
                             <div className="mt-4 grid gap-4 lg:grid-cols-2">
                                 <div className="shunshi-panel">
                                     <h3 className="font-serif-cn text-sm font-bold text-[var(--navy)]">
-                                        {isEn ? "Ba Zhai Kua" : "八宅命卦"} · {reading.kua.kua} {reading.kua.trigram}
+                                        {isEn ? <>Eight Mansions kua · {reading.kua.kua} {trigramEn(reading.kua.trigram)}</> : <>八宅命卦 · {reading.kua.kua} {reading.kua.trigram}</>}
                                     </h3>
-                                    <p className="mt-1 text-xs text-[var(--muted)]">{reading.kua.group} · {isEn ? "Element" : "五行"}{reading.kua.element}</p>
+                                    <p className="mt-1 text-xs text-[var(--muted)]">{isEn ? <>{GROUP_EN[reading.kua.group] ?? reading.kua.group} · element {ELEMENT_EN[reading.kua.element]}</> : <>{reading.kua.group} · 五行{reading.kua.element}</>}</p>
                                     <ul className="mt-3 grid grid-cols-2 gap-1 text-xs">
                                         {reading.kua.directions.map((d) => (
-                                            <li key={d.name} title={d.meaning} className={`px-2 py-1.5 ${d.auspicious ? "bg-[color-mix(in_srgb,var(--gold)_16%,transparent)] text-[#7A5C14]" : "bg-white/60 text-[var(--muted)]"}`} style={{ borderRadius: 10 }}>
-                                                <b className="font-serif-cn">{d.name}</b> {d.direction}
+                                            <li key={d.name} title={isEn ? BAZHAI_EN[d.name]?.meaning : d.meaning} className={`px-2 py-1.5 ${d.auspicious ? "bg-[color-mix(in_srgb,var(--gold)_16%,transparent)] text-[#7A5C14]" : "bg-white/60 text-[var(--muted)]"}`} style={{ borderRadius: 10 }}>
+                                                {isEn ? <><b>{BAZHAI_EN[d.name]?.name ?? d.name}</b> · {DIRECTION_EN[d.direction] ?? d.direction}</> : <><b className="font-serif-cn">{d.name}</b> {d.direction}</>}
                                             </li>
                                         ))}
                                     </ul>
                                     <p className="mt-3 text-[11px] text-[var(--muted)]">
-                                        {isEn ? "Sheng qi" : "生气方"} {reading.kua.directions[0].direction}：{reading.kua.directions[0].meaning}
+                                        {isEn
+                                            ? <>Best direction: {DIRECTION_EN[reading.kua.directions[0].direction]} ({BAZHAI_EN[reading.kua.directions[0].name]?.name}) — {BAZHAI_EN[reading.kua.directions[0].name]?.meaning}. Green cells are your four good directions.</>
+                                            : <>生气方 {reading.kua.directions[0].direction}：{reading.kua.directions[0].meaning}</>}
                                     </p>
                                 </div>
                                 <div className="shunshi-panel">
                                     <h3 className="mb-3 font-serif-cn text-sm font-bold text-[var(--navy)]">{isEn ? "Natal hexagram" : "本命卦（生辰起卦）"}</h3>
                                     <HexBlock hex={reading.natal.cast.primary} moving={reading.natal.cast.moving} />
-                                    <p className="mt-3 text-xs text-[var(--muted)]">梅花易数 · {reading.natal.target.lunar} {reading.natal.target.shichen}</p>
+                                    <p className="mt-3 text-xs text-[var(--muted)]">{isEn ? <>Plum Blossom (Meihua) casting from your birth moment · {lunarEn(reading.natal.target.lunar)}, {shichenEn(reading.natal.target.shichen)}</> : <>梅花易数 · {reading.natal.target.lunar} {reading.natal.target.shichen}</>}</p>
                                 </div>
                             </div>
                         </section>
@@ -434,14 +466,14 @@ export default function ShunshiApp() {
                                 <div className="space-y-4">
                                     <div className="shunshi-panel">
                                         <h3 className="mb-3 font-serif-cn text-sm font-bold text-[var(--navy)]">
-                                            {isEn ? "Moment hexagram" : "当下卦"} · {reading.moment.target.lunar} {reading.moment.target.shichen}
+                                            {isEn ? <>Moment hexagram · {lunarEn(reading.moment.target.lunar)}, {shichenEn(reading.moment.target.shichen)}</> : <>当下卦 · {reading.moment.target.lunar} {reading.moment.target.shichen}</>}
                                         </h3>
                                         <HexBlock hex={reading.moment.cast.primary} moving={reading.moment.cast.moving} />
-                                        {reading.moment.tiYong && (
-                                            <p className="mt-3 text-sm"><b>{reading.moment.tiYong.relation}</b>（体{reading.moment.tiYong.ti}{TRIGRAMS[reading.moment.tiYong.ti].element} · 用{reading.moment.tiYong.yong}{TRIGRAMS[reading.moment.tiYong.yong].element}）{reading.moment.tiYong.reading}</p>
-                                        )}
-                                        {reading.moment.cast.changed && <p className="mt-1 text-xs text-[var(--muted)]">之卦 → {reading.moment.cast.changed.fullName}</p>}
-                                        {reading.ask && <p className="mt-2 text-[11px] text-[var(--muted)]">{isEn ? "Lon" : "经度"} {reading.ask.longitude.toFixed(2)}°：{isEn ? "clock" : "钟表"} {reading.ask.clock} → {isEn ? "true solar" : "真太阳时"} {reading.ask.trueSolar}（{reading.ask.shichen}，{reading.ask.correctionMinutes > 0 ? "+" : ""}{reading.ask.correctionMinutes} {isEn ? "min" : "分"}）</p>}
+                                        {reading.moment.tiYong && <TiYongLine ty={reading.moment.tiYong} className="mt-3 text-sm" />}
+                                        {reading.moment.cast.changed && <p className="mt-1 text-xs text-[var(--muted)]">{isEn ? <>Changes to → {hexagramEn(reading.moment.cast.changed.number).title}</> : <>之卦 → {reading.moment.cast.changed.fullName}</>}</p>}
+                                        {reading.ask && <p className="mt-2 text-[11px] text-[var(--muted)]">{isEn
+                                            ? <>Longitude {reading.ask.longitude.toFixed(2)}°: clock {reading.ask.clock} → true solar {reading.ask.trueSolar} ({shichenEn(reading.ask.shichen)}, {reading.ask.correctionMinutes > 0 ? "+" : ""}{reading.ask.correctionMinutes} min)</>
+                                            : <>经度 {reading.ask.longitude.toFixed(2)}°：钟表 {reading.ask.clock} → 真太阳时 {reading.ask.trueSolar}（{reading.ask.shichen}，{reading.ask.correctionMinutes > 0 ? "+" : ""}{reading.ask.correctionMinutes} 分）</>}</p>}
                                     </div>
                                     {detail && selected !== reading.moment.cast.primary.number && (
                                         <div className="shunshi-panel">
@@ -456,7 +488,7 @@ export default function ShunshiApp() {
                                 <h3 className="font-serif-cn text-lg font-bold text-[var(--navy)]">{isEn ? "Cast · three coins" : "摇卦 · 三钱起卦"}</h3>
                                 <p className="mb-4 mt-1 max-w-measure text-sm text-[var(--muted)]">
                                     {isEn
-                                        ? "Hold the question in mind. Cast six times, bottom line first. Yang face = 3, Yin face = 2; old yang ○ / old yin × move."
+                                        ? "Hold the question in mind. Cast six times, bottom line first. Each plain side (yang) counts 3 and each inscribed side (yin) counts 2; a total of 9 (old yang ○) or 6 (old yin ×) is a moving line."
                                         : "心中默念所问之事，自下而上摇六次。背为三、字为二；老阳○、老阴×为动爻。"}
                                 </p>
                                 <CoinToss key={round} onComplete={onCast} />
@@ -467,13 +499,13 @@ export default function ShunshiApp() {
                         <section ref={cupRef} className="animate-rise scroll-mt-40">
                             <SectionTitle n="四" zh="杯 · 打圣杯问行动" en="Cups · ask about the action" />
                             <div className="shunshi-panel">
-                                <p className="mb-5 border border-[var(--gold)]/35 bg-[color-mix(in_srgb,var(--navy)_6%,transparent)] p-4 font-serif-cn text-sm leading-relaxed text-[var(--navy)]" style={{ borderRadius: 10 }}>
+                                <p className={`mb-5 border border-[var(--gold)]/35 bg-[color-mix(in_srgb,var(--navy)_6%,transparent)] p-4 text-sm ${isEn ? "" : "font-serif-cn"} leading-relaxed text-[var(--navy)]`} style={{ borderRadius: 10 }}>
                                     {isEn
-                                        ? <>Silently: “If I act now — {reading.question || "this matter"} — is it sound?” Three 圣杯 endorse; 笑杯 is unclear; 阴杯 declines.</>
+                                        ? <>Ask silently: “If I act now — {reading.question || "this matter"} — is it sound?” Three “yes” throws in a row (one flat face up, one down) endorse it; a “laughing” throw (both flat up) means unclear; a “no” throw (both flat down) declines.</>
                                         : <>默念：「我现在去做 —— {reading.question || "所问之事"} —— 是否可行？」连得三圣杯为允；笑杯为未明；阴杯为否。</>}
                                 </p>
                                 <CupRitual key={round} onComplete={onCups} />
-                                {cups?.meaning && <p className="mt-4 text-sm text-[var(--fg)]">{cups.label}：{cups.meaning}</p>}
+                                {cups?.meaning && <p className="mt-4 text-sm text-[var(--fg)]">{isEn && cups.outcome ? <><b>{CUP_OUTCOME_EN[cups.outcome].label}:</b> {CUP_OUTCOME_EN[cups.outcome].meaning}</> : <>{cups.label}：{cups.meaning}</>}</p>}
                             </div>
                         </section>
 
@@ -483,24 +515,25 @@ export default function ShunshiApp() {
                                 <div className="grid gap-5 lg:grid-cols-[1fr_1.05fr]">
                                     <div className="relative overflow-hidden bg-[var(--ink)] p-7 text-white sm:p-8" style={{ borderRadius: 10 }}>
                                         <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[var(--gold)]/15 blur-3xl" />
-                                        <p className="font-display text-xs uppercase tracking-[0.28em] text-[var(--gold)]">{final.english}</p>
-                                        <h3 className="mt-2 font-serif-cn text-4xl font-bold text-[var(--gold)] sm:text-5xl">{final.title}</h3>
-                                        {isEn && <p className="mt-2 text-sm font-semibold text-[var(--gold)]">{final.english ?? VERDICT_EN[final.key]}</p>}
+                                        <p className="font-display text-xs uppercase tracking-[0.28em] text-[var(--gold)]">{isEn ? "Verdict" : final.english}</p>
+                                        <h3 className={`mt-2 font-bold text-[var(--gold)] ${isEn ? "font-display text-3xl sm:text-4xl" : "font-serif-cn text-4xl sm:text-5xl"}`}>{isEn ? final.english ?? VERDICT_EN[final.key] : final.title}</h3>
                                         <p className="mt-4 max-w-measure text-sm leading-relaxed text-white/80">
-                                            {isEn ? VERDICT_EN[final.key] ?? final.title : final.advice}
+                                            {isEn ? VERDICT_ADVICE_EN[`${cups.outcome}.${final.band}`] ?? final.english : final.advice}
                                         </p>
                                         <dl className="mt-6 grid grid-cols-2 gap-3 text-xs">
                                             <div className="bg-white/5 p-3" style={{ borderRadius: 10 }}>
                                                 <dt className="text-white/45">{isEn ? "Action · cups" : "行 · 圣杯"}</dt>
-                                                <dd className="mt-1 font-serif-cn text-lg">{cups.label}</dd>
+                                                <dd className={`mt-1 text-lg ${isEn ? "" : "font-serif-cn"}`}>{isEn ? CUP_OUTCOME_EN[cups.outcome].label : cups.label}</dd>
                                             </div>
                                             <div className="bg-white/5 p-3" style={{ borderRadius: 10 }}>
                                                 <dt className="text-white/45">{isEn ? "Timing score" : "时 · 时势分"}</dt>
-                                                <dd className="mt-1 font-serif-cn text-lg">{isEn ? final.band : BAND_LABEL[final.band]}（{reading.timing.score > 0 ? "+" : ""}{reading.timing.score}）</dd>
+                                                <dd className={`mt-1 text-lg ${isEn ? "" : "font-serif-cn"}`}>{isEn ? <>{BAND_EN[final.band]} ({reading.timing.score > 0 ? "+" : ""}{reading.timing.score})</> : <>{BAND_LABEL[final.band]}（{reading.timing.score > 0 ? "+" : ""}{reading.timing.score}）</>}</dd>
                                             </div>
                                         </dl>
                                         {cast && <p className="mt-5 text-xs leading-relaxed text-white/55">
-                                            {isEn ? "Cast hexagram" : "所问之卦"}：{cast.primary.fullName}{cast.changed ? ` → ${cast.changed.fullName}` : (isEn ? " (still)" : "（静卦）")}。{cast.primary.divination}
+                                            {isEn
+                                                ? <>Cast hexagram: {hexagramEn(cast.primary.number).title}{cast.changed ? ` → ${hexagramEn(cast.changed.number).title}` : " (no moving lines)"}. {HEXAGRAMS_EN[cast.primary.number]?.divination}</>
+                                                : <>所问之卦：{cast.primary.fullName}{cast.changed ? ` → ${cast.changed.fullName}` : "（静卦）"}。{cast.primary.divination}</>}
                                         </p>}
                                     </div>
                                     <div className="space-y-4">
@@ -514,12 +547,12 @@ export default function ShunshiApp() {
                                                     <li key={c.source} className="flex gap-2">
                                                         <span className={`w-10 shrink-0 text-right tabular-nums ${c.score >= 0 ? "text-emerald-600" : "text-rose-600"}`}>{c.score > 0 ? "+" : ""}{c.score}</span>
                                                         <span className="w-10 shrink-0 text-[var(--muted)]">×{c.weight}</span>
-                                                        <span><b>{c.source}</b> {c.detail}</span>
+                                                        <span><b>{isEn ? c.sourceEn : c.source}</b> {isEn ? c.detailEn : c.detail}</span>
                                                     </li>
                                                 ))}
                                             </ul>
                                             <p className="mt-3 text-[11px] text-[var(--muted)]">
-                                                {isEn ? "Topics" : "问题归入"}：{reading.topics.join("、")}（{reading.palaces.join("、")}）
+                                                {isEn ? <>Question topics: {reading.topicsEn.join(", ")} ({reading.palaces.map(palaceEn).join(", ")})</> : <>问题归入：{reading.topics.join("、")}（{reading.palaces.join("、")}）</>}
                                             </p>
                                         </div>
                                         {final.band !== "favourable" && reading.windows.length > 0 && (
@@ -529,7 +562,7 @@ export default function ShunshiApp() {
                                                 </h3>
                                                 <ul className="space-y-1.5 text-xs">
                                                     {reading.windows.map((w) => (
-                                                        <li key={w.date}><b>{w.date}</b> · {isEn ? w.band : BAND_LABEL[w.band]}（{w.score > 0 ? "+" : ""}{w.score}）· {w.hexagram}</li>
+                                                        <li key={w.date}><b>{w.date}</b> · {isEn ? <>{BAND_EN[w.band]} ({w.score > 0 ? "+" : ""}{w.score}) · {hexagramEn(w.hexagramNumber).title}</> : <>{BAND_LABEL[w.band]}（{w.score > 0 ? "+" : ""}{w.score}）· {w.hexagram}</>}</li>
                                                     ))}
                                                 </ul>
                                             </div>
@@ -538,7 +571,7 @@ export default function ShunshiApp() {
                                 </div>
                                 <div className="mt-5 rounded-xl border border-[var(--gold)]/45 bg-[color-mix(in_srgb,var(--gold)_8%,white)] p-4" style={{ borderRadius: 10 }}>
                                     <p className="font-serif-cn text-sm font-bold text-[var(--navy)]">
-                                        {isEn ? "初筮告，再三渎 — re-asking discipline" : "初筮告，再三渎 — 再问之戒"}
+                                        {isEn ? <>Re-asking discipline · {GATE_EN}</> : "初筮告，再三渎 — 再问之戒"}
                                     </p>
                                     <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">
                                         {isEn
@@ -577,7 +610,7 @@ export default function ShunshiApp() {
                                 </div>
                                 <p className="mt-8 max-w-measure text-[11px] leading-relaxed text-[var(--muted)]">
                                     {isEn
-                                        ? "Shunshi is a mirror for reflection and decisions, not prophecy. Timing combines moment hexagram ti-yong, Zi Wei sihua, and day-master favourites at fixed weights; coins and cups use cryptographic randomness."
+                                        ? "Shunshi is a mirror for reflection and decisions, not prophecy. The timing score combines three parts at fixed weights — the moment hexagram (you vs. the matter), the Zi Wei year/month/day/hour transformations, and what your Bazi day master favours — all listed above. Coins and cups use your browser's cryptographic randomness."
                                         : "顺势为自省与决策辅助工具，非预言。时势分由当下卦体用、紫微流年月日时四化与八字日主喜忌按固定权重合成，所有成分如上列出；圣杯与摇卦使用浏览器密码学随机数。"}
                                 </p>
                             </section>
@@ -599,14 +632,39 @@ function SectionTitle({ n, zh, en }: { n: string; zh: string; en: string }) {
     const label = locale === "en" ? en : zh;
     return (
         <div className="mb-5 flex flex-wrap items-end gap-3 border-b border-[var(--border)] pb-3">
-            <span className="font-serif-cn text-sm font-bold text-[var(--gold)]">{n}</span>
+            <span className="font-serif-cn text-sm font-bold text-[var(--gold)]">{locale === "en" ? NUM_EN[n] ?? n : n}</span>
             <h2 className="font-serif-cn text-2xl font-bold tracking-wide text-[var(--navy)] sm:text-3xl">{label}</h2>
             {locale !== "en" && <span className="mb-1 hidden text-xs tracking-wide text-[var(--muted)] sm:inline">{en}</span>}
         </div>
     );
 }
 
+function TiYongLine({ ty, className, dash }: { ty: { relation: string; ti: string; yong: string; reading: string }; className?: string; dash?: boolean }) {
+    const { locale } = useLocale();
+    const ti = TRIGRAMS[ty.ti as keyof typeof TRIGRAMS], yong = TRIGRAMS[ty.yong as keyof typeof TRIGRAMS];
+    if (locale === "en") {
+        const e = TIYONG_EN[ty.relation];
+        return <p className={className}><b className="text-[var(--fg)]">{e?.relation ?? ty.relation}</b> (you: {trigramEn(ty.ti)}, {ELEMENT_EN[ti.element]} · the matter: {trigramEn(ty.yong)}, {ELEMENT_EN[yong.element]}){dash ? " — " : " "}{e?.reading ?? ty.reading}</p>;
+    }
+    return <p className={className}><b className="text-[var(--fg)]">{ty.relation}</b>（体{ty.ti}{ti.element} · 用{ty.yong}{yong.element}）{dash ? "— " : ""}{ty.reading}</p>;
+}
+
 function HexBlock({ hex, moving = [] }: { hex: Hexagram; moving?: number[] }) {
+    const { locale } = useLocale();
+    const en = locale === "en" ? HEXAGRAMS_EN[hex.number] : undefined;
+    if (en) {
+        return (
+            <div className="flex gap-4">
+                <HexLines hex={hex} moving={moving} size={64} />
+                <div className="min-w-0">
+                    <p className="font-display text-xl font-bold text-[var(--navy)]">{hex.glyph} {en.name}</p>
+                    <p className="text-[11px] text-[var(--muted)]">#{hex.number} {en.pinyin} · {trigramEn(hex.upper)} over {trigramEn(hex.lower)}{moving.length ? ` · moving line${moving.length > 1 ? "s" : ""} ${moving.join(", ")}` : ""}</p>
+                    <p className="mt-1 text-sm italic text-[var(--fg)]">“{en.judgement}”</p>
+                    <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">Ni Haixia: {en.ni} {en.divination}</p>
+                </div>
+            </div>
+        );
+    }
     return (
         <div className="flex gap-4">
             <HexLines hex={hex} moving={moving} size={64} />
@@ -622,6 +680,26 @@ function HexBlock({ hex, moving = [] }: { hex: Hexagram; moving?: number[] }) {
 
 function CastResult({ cast }: { cast: Cast }) {
     const ty = tiYong(cast);
+    const { locale } = useLocale();
+    if (locale === "en") {
+        const t = (n: number) => hexagramEn(n).title;
+        return (
+            <div className="mt-6 grid gap-5 border-t border-[var(--border)] pt-5 md:grid-cols-2">
+                <div>
+                    <p className="mb-2 text-xs font-semibold tracking-wide text-rose-700">Primary · where things stand</p>
+                    <HexBlock hex={cast.primary} moving={cast.moving} />
+                </div>
+                <div>
+                    <p className="mb-2 text-xs font-semibold tracking-wide text-emerald-700">{cast.changed ? "Changed · where it is heading" : "Still · no moving lines"}</p>
+                    {cast.changed ? <HexBlock hex={cast.changed} /> : <p className="text-sm text-[var(--muted)]">All six lines are still: read the primary hexagram’s judgement.</p>}
+                </div>
+                <div className="text-xs text-[var(--muted)] md:col-span-2">
+                    {ty ? <TiYongLine ty={ty} dash /> : null}
+                    <p className="mt-1">Nuclear {t(cast.nuclear.number)} · Opposite {t(cast.opposite.number)} · Reversed {t(cast.reversed.number)}</p>
+                </div>
+            </div>
+        );
+    }
     return (
         <div className="mt-6 grid gap-5 border-t border-[var(--border)] pt-5 md:grid-cols-2">
             <div>
@@ -633,7 +711,7 @@ function CastResult({ cast }: { cast: Cast }) {
                 {cast.changed ? <HexBlock hex={cast.changed} /> : <p className="text-sm text-[var(--muted)]">六爻皆静，以本卦卦辞为断。</p>}
             </div>
             <div className="text-xs text-[var(--muted)] md:col-span-2">
-                {ty ? <p><b className="text-[var(--fg)]">{ty.relation}</b>（体{ty.ti}{TRIGRAMS[ty.ti].element} · 用{ty.yong}{TRIGRAMS[ty.yong].element}）— {ty.reading}</p> : null}
+                {ty ? <TiYongLine ty={ty} dash /> : null}
                 <p className="mt-1">互卦 {cast.nuclear.fullName} · 错卦 {cast.opposite.fullName} · 综卦 {cast.reversed.fullName}</p>
             </div>
         </div>
@@ -641,10 +719,11 @@ function CastResult({ cast }: { cast: Cast }) {
 }
 
 const ACTIONS = [
-    { key: "endorsed", label: "允 · 三圣杯" },
-    { key: "unclear", label: "未明 · 笑杯" },
-    { key: "declined", label: "否 · 阴杯" },
+    { key: "endorsed", label: "允 · 三圣杯", en: "Endorsed" },
+    { key: "unclear", label: "未明 · 笑杯", en: "Unclear" },
+    { key: "declined", label: "否 · 阴杯", en: "Declined" },
 ] as const;
+const BAND_SHORT_EN: Record<TimingBand, string> = { favourable: "Favourable", neutral: "Neutral", unfavourable: "Not yet" };
 const BANDS: TimingBand[] = ["favourable", "neutral", "unfavourable"];
 
 function Matrix({ action, band }: { action: "endorsed" | "unclear" | "declined"; band: TimingBand }) {
@@ -655,16 +734,16 @@ function Matrix({ action, band }: { action: "endorsed" | "unclear" | "declined";
             <h3 className="mb-3 font-serif-cn text-sm font-bold text-[var(--navy)]">{isEn ? "Action × Timing matrix" : "行动 × 时机 矩阵"}</h3>
             <div className="grid grid-cols-[72px_repeat(3,minmax(0,1fr))] gap-1 text-center text-[11px]">
                 <div />
-                {BANDS.map((b) => <div key={b} className="py-1 font-semibold text-[var(--muted)]">{isEn ? b : BAND_LABEL[b]}</div>)}
+                {BANDS.map((b) => <div key={b} className="py-1 font-semibold text-[var(--muted)]">{isEn ? BAND_SHORT_EN[b] : BAND_LABEL[b]}</div>)}
                 {ACTIONS.map((a) => (
-                    <Row key={a.key} label={a.label} cells={BANDS.map((b) => ({ v: VERDICT_GRID[a.key][b], on: a.key === action && b === band }))} />
+                    <Row key={a.key} label={isEn ? a.en : a.label} cells={BANDS.map((b) => ({ v: VERDICT_GRID[a.key][b], on: a.key === action && b === band }))} en={isEn} />
                 ))}
             </div>
         </div>
     );
 }
 
-function Row({ label, cells }: { label: string; cells: Array<{ v: { title: string }; on: boolean }> }) {
+function Row({ label, cells, en }: { label: string; cells: Array<{ v: { title: string; english: string }; on: boolean }>; en?: boolean }) {
     return (
         <>
             <div className="flex items-center justify-end pr-1 font-semibold text-[var(--muted)]">{label}</div>
@@ -672,7 +751,7 @@ function Row({ label, cells }: { label: string; cells: Array<{ v: { title: strin
                 <div key={i}
                     className={`border px-1 py-2 font-serif-cn ${c.on ? "border-[var(--gold)] text-sm font-bold" : "border-[var(--border)] text-[var(--muted)]"}`}
                     style={{ borderRadius: 10, ...(c.on ? { background: NAVY, color: GOLD } : {}) }}>
-                    {c.v.title}
+                    {en ? c.v.english : c.v.title}
                 </div>
             ))}
         </>
