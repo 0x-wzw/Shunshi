@@ -3,7 +3,8 @@ import { parseChartRequest } from "@/lib/shunshi/input";
 import { divinationReading } from "@/lib/divination/reading";
 import { BirthInputError } from "@/lib/time/birth-moment";
 import { appendRow } from "@/lib/server/sheets";
-import { visitorId, visitorSecretConfigured } from "@/lib/server/visitor";
+import { visitorId } from "@/lib/server/visitor";
+import { issueIntentToken } from "@/lib/server/intent-token";
 
 export const runtime = "nodejs";
 
@@ -27,12 +28,12 @@ export async function POST(req: NextRequest) {
         // Inquiry log: the question and its classification only — no birth details, place or IP.
         if (data.question) {
             const row = [
-                new Date().toISOString(), visitorSecretConfigured ? visitorId(req.headers) : "",
+                new Date().toISOString(), visitorId(req.headers) ?? "",
                 data.question, data.topicsEn.join(", "), data.palaces.join("、"), data.timing.band, data.timing.score,
             ];
             after(() => appendRow("Inquiries", row));
         }
-        return NextResponse.json({ success: true, data });
+        return NextResponse.json({ success: true, data, intentToken: data.question ? issueIntentToken(data.question) : null });
     } catch (error) {
         if (error instanceof RangeError) {
             return NextResponse.json({ success: false, error: error.message }, { status: 400 });

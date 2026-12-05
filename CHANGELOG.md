@@ -9,6 +9,16 @@ to `main` and publishes any version here that has no tag yet:
 
 To ship a release: bump `package.json`, add its section at the top, merge to `main`.
 
+## v5.2.1 — Privacy hardening
+
+- **No question text left on the device.** The 24h re-ask seal now stores a one-way hash of the question,
+  not its text; expired seals and older plain-text entries are purged on load. "Clear my details" therefore
+  leaves no question behind.
+- **Per-IP reset needs a shared secret.** Without `SHUNSHI_VISITOR_SECRET` the visitor id is off, instead of a
+  per-process random key that differed between workers and could wipe local state on ordinary page loads.
+- **Intent log can't be forged or flooded.** `POST /api/intent` now requires the `intentToken` issued with the
+  reading (bound to its question, 6h lifetime, single use) and is rate-limited per client.
+
 ## v5.2.0 — Full English reading, privacy reset, inquiry log
 
 - **English, end to end.** The EN interface no longer falls back to Chinese: chart terms, Zi Wei stars and

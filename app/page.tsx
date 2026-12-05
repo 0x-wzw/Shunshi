@@ -47,12 +47,23 @@ const IDLE_RESET_MS = 15 * 60 * 1000;
 const EMPTY_FORM = { question: "", date: "", time: "", gender: "male", birthplace: "my-kuala-lumpur", when: "" };
 const ASK_GATE_MS = 24 * 60 * 60 * 1000;
 
+/** The re-ask seal stores a one-way hash of the question, never its text. */
 function questionKey(q: string) {
-    return q.trim().replace(/\s+/g, " ").toLocaleLowerCase();
+    const s = q.trim().replace(/\s+/g, " ").toLocaleLowerCase();
+    let h1 = 0x811c9dc5, h2 = 0x01000193;
+    for (let i = 0; i < s.length; i++) {
+        const c = s.charCodeAt(i);
+        h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+        h2 = Math.imul(h2 ^ c, 0x5bd1e995) >>> 0;
+    }
+    return `h:${h1.toString(16).padStart(8, "0")}${h2.toString(16).padStart(8, "0")}`;
 }
-function readAskGates(): Record<string, number> {
-    try { return JSON.parse(localStorage.getItem(ASK_GATE_KEY) || "{}") as Record<string, number>; }
-    catch { return {}; }
+/** Live seals only: expired entries and legacy plain-text keys are dropped. */
+function readAskGates(now = Date.now()): Record<string, number> {
+    try {
+        const raw = JSON.parse(localStorage.getItem(ASK_GATE_KEY) || "{}") as Record<string, number>;
+        return Object.fromEntries(Object.entries(raw).filter(([k, at]) => k.startsWith("h:") && now - at < ASK_GATE_MS));
+    } catch { return {}; }
 }
 function gateRemaining(q: string, now = Date.now()) {
     const at = readAskGates()[questionKey(q)];
@@ -85,6 +96,7 @@ export default function ShunshiApp() {
     const [gateAck, setGateAck] = useState(false);
     const gateRecorded = useRef<DivinationReading | null>(null);
     const askRef = useRef<HTMLFormElement>(null);
+    const intentToken = useRef<string | null>(null);
     const questionRef = useRef<HTMLTextAreaElement>(null);
     const chartsRef = useRef<HTMLDivElement>(null);
     const guaRef = useRef<HTMLElement>(null);
@@ -93,6 +105,8 @@ export default function ShunshiApp() {
     const factorsRef = useRef<HTMLElement>(null);
 
     useEffect(() => { setForm((f) => (f.when ? f : { ...f, when: localNow() })); }, []);
+    // Rewrite stored seals once so legacy plain-text question keys and expired seals are purged.
+    useEffect(() => { try { localStorage.setItem(ASK_GATE_KEY, JSON.stringify(readAskGates())); } catch { /* storage disabled */ } }, []);
     useEffect(() => {
         const timer = setTimeout(() => {
             fetch(`/api/birthplaces?q=${encodeURIComponent(q)}`).then((r) => r.json()).then((j) => setPlaces(j.data ?? [])).catch(() => setPlaces([]));
@@ -124,6 +138,7 @@ export default function ShunshiApp() {
             });
             const j = await r.json();
             if (!j.success) throw new Error(j.error);
+            intentToken.current = j.intentToken ?? null;
             setReading(j.data);
             setSelected(j.data.moment.cast.primary.number);
             setTimeout(() => chartsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
@@ -187,6 +202,7 @@ export default function ShunshiApp() {
             body: JSON.stringify({
                 question: reading.question, topics: reading.topicsEn, outcome: cups.outcome, band: final.band,
                 score: reading.timing.score, verdict: final.key, hexagram: cast?.primary.number ?? "", locale,
+                intentToken: intentToken.current,
             }),
         }).catch(() => { /* logging is best-effort */ });
     }, [final, reading, cups, cast, locale]);
