@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { createVerify, generateKeyPairSync } from 'node:crypto';
 import { appendRow, cell, sheetsConfigured, signedAssertion } from '../../lib/server/sheets';
 import { clientIp, visitorId } from '../../lib/server/visitor';
+import { RATE_LIMIT, TOKEN_TTL_MS, checkIntent, issueIntentToken, tokenKey } from '../../lib/server/intent-token';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
@@ -60,9 +61,28 @@ assert.equal(cell('x'.repeat(900)).length, 500);
   // Visitor id
   const hdr = (ip: string) => new Headers({ 'x-forwarded-for': `${ip}, 10.0.0.1` });
   assert.equal(clientIp(hdr('203.0.113.7')), '203.0.113.7');
-  assert.equal(visitorId(hdr('203.0.113.7')), visitorId(hdr('203.0.113.7')));
-  assert.notEqual(visitorId(hdr('203.0.113.7')), visitorId(hdr('198.51.100.9')));
-  assert.ok(!visitorId(hdr('203.0.113.7')).includes('203'));
-  assert.match(visitorId(hdr('203.0.113.7')), /^[0-9a-f]{24}$/);
+  const K = 'test-secret';
+  assert.equal(visitorId(hdr('203.0.113.7'), K), visitorId(hdr('203.0.113.7'), K));
+  assert.notEqual(visitorId(hdr('203.0.113.7'), K), visitorId(hdr('198.51.100.9'), K));
+  assert.ok(!visitorId(hdr('203.0.113.7'), K)!.includes('203'));
+  assert.match(visitorId(hdr('203.0.113.7'), K)!, /^[0-9a-f]{24}$/);
+  // No configured secret → no id (no per-worker random key that would wipe state across instances)
+  assert.equal(visitorId(hdr('203.0.113.7'), ''), null);
+
+  // Intent tokens: bound to the question, expire, single use, rate-limited per client
+  assert.equal(tokenKey({}), '');
+  assert.equal(issueIntentToken('q', ''), null);
+  assert.ok(tokenKey({ SHUNSHI_SHEETS_PRIVATE_KEY: 'pem' }).length === 64, 'derived key when only Sheets is configured');
+  const t0 = 1_000_000_000;
+  const tok = issueIntentToken('Should I sign?', K, t0)!;
+  assert.equal(checkIntent(undefined, 'Should I sign?', 'c1', K, t0), 'invalid');
+  assert.equal(checkIntent(tok, 'Something else', 'c1', K, t0), 'invalid', 'token bound to its question');
+  assert.equal(checkIntent(tok, 'Should I sign?', 'c1', 'other-key', t0), 'invalid');
+  assert.equal(checkIntent(tok, 'Should I sign?', 'c1', K, t0 + TOKEN_TTL_MS + 1), 'expired');
+  assert.equal(checkIntent(tok, 'Should I sign?', 'c1', K, t0 + 1000), 'ok');
+  assert.equal(checkIntent(tok, 'Should I sign?', 'c1', K, t0 + 2000), 'replayed');
+  let last = '';
+  for (let i = 0; i < RATE_LIMIT + 1; i++) last = checkIntent(issueIntentToken(`q${i}`, K, t0 + 3000)!, `q${i}`, 'c2', K, t0 + 3000);
+  assert.equal(last, 'rate-limited');
   console.log('privacy logging: no-op without creds, token per write, RAW + guard, per-IP visitor id');
 })().catch((e) => { console.error(e); process.exit(1); });
