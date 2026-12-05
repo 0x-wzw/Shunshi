@@ -9,6 +9,23 @@ to `main` and publishes any version here that has no tag yet:
 
 To ship a release: bump `package.json`, add its section at the top, merge to `main`.
 
+## v5.2.0 — Full English reading, privacy reset, inquiry log
+
+- **English, end to end.** The EN interface no longer falls back to Chinese: chart terms, Zi Wei stars and
+  all 89 pattern names, Eight Mansions directions, all 64 hexagram texts, ti-yong, cups, verdict advice, the
+  timing breakdown, the five factors and the compass are in English. Chinese data stays authoritative.
+- **Traditional Chinese removed.** The switcher offers 简体 and EN; a saved 繁體 preference falls back to 简体.
+- **"Ask another question" fixed.** Starts a clean question: clears the old question and the re-ask panel,
+  re-stamps the asking moment, focuses the question box; birth details and location pin are kept.
+- **Per-IP reset.** `GET /api/session` returns an opaque HMAC of the client IP; when it changes the browser
+  wipes all local Shunshi state and reloads.
+- **Personal details are not kept.** Birth fields start blank, autofill is off, and everything personal is
+  cleared after 15 minutes idle or via "Clear my details".
+- **Inquiry / intent log (Google Sheets).** Questions (`Inquiries`) and completed outcomes (`Intents`, via
+  `POST /api/intent`) are appended to a dedicated spreadsheet after the response. A fresh service-account
+  token per write, never cached; RAW values with a formula guard; no birth details, location or IP.
+  Off until `SHUNSHI_SHEETS_*` is set (see `.env.example`).
+
 ## v5.1.0 — Multilingual interface (简体 · 繁體 · English)
 
 The app now serves three interface languages with a switcher in the navigation bar. The choice is
