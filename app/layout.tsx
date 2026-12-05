@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Figtree, Libre_Baskerville, Noto_Serif_SC } from 'next/font/google';
 import { SiteNav } from '@/components/shunshi/SiteNav';
 import { LocaleProvider } from '@/components/LocaleProvider';
+import { VisitorGuard } from '@/components/VisitorGuard';
 import './globals.css';
 
 const figtree = Figtree({ subsets: ['latin'], variable: '--font-sans' });
@@ -20,6 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <html lang="zh-Hans" className={`${figtree.variable} ${libre.variable} ${notoSerif.variable}`}>
             <body className="min-h-screen font-sans text-[var(--fg)] antialiased">
                 <LocaleProvider>
+                    <VisitorGuard />
                     <SiteNav />
                     {children}
                 </LocaleProvider>

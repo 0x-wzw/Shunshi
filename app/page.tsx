@@ -42,6 +42,9 @@ function localNow() {
 }
 
 const ASK_GATE_KEY = "shunshi.ask-gate.v1";
+/** Personal details are dropped after this much inactivity. */
+const IDLE_RESET_MS = 15 * 60 * 1000;
+const EMPTY_FORM = { question: "", date: "", time: "", gender: "male", birthplace: "my-kuala-lumpur", when: "" };
 const ASK_GATE_MS = 24 * 60 * 60 * 1000;
 
 function questionKey(q: string) {
@@ -65,9 +68,7 @@ function formatRemaining(ms: number) {
 export default function ShunshiApp() {
     const { locale, t } = useLocale();
     const isEn = locale === "en";
-    const [form, setForm] = useState({
-        question: "", date: "1985-03-12", time: "09:15", gender: "male", birthplace: "my-kuala-lumpur", when: "",
-    });
+    const [form, setForm] = useState(EMPTY_FORM);
     const [places, setPlaces] = useState<Birthplace[]>([]);
     const [q, setQ] = useState("");
     const [reading, setReading] = useState<DivinationReading | null>(null);
@@ -157,7 +158,38 @@ export default function ShunshiApp() {
         }, 40);
     }
 
+    // Full reset: birth details, location pin and the whole reading. Used after inactivity and
+    // by "Clear my details" — nothing personal outlives the session in this tab.
+    function clearAll() {
+        setReading(null); setCast(null); setCups(null); setError(null); setSelected(undefined);
+        setGateOpen(false); setGateAck(false); setGateMs(0);
+        setPin(null); setShowPin(false); setQ("");
+        setForm({ ...EMPTY_FORM, when: localNow() });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    useEffect(() => {
+        let timer = window.setTimeout(clearAll, IDLE_RESET_MS);
+        const bump = () => { window.clearTimeout(timer); timer = window.setTimeout(clearAll, IDLE_RESET_MS); };
+        const events = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
+        events.forEach((e) => window.addEventListener(e, bump, { passive: true }));
+        return () => { window.clearTimeout(timer); events.forEach((e) => window.removeEventListener(e, bump)); };
+    }, []);
+
     const final = reading && cups?.outcome ? verdict(cups.outcome, reading.timing.score) : null;
+
+    // Intent log (question + outcome only), once per completed verdict.
+    const intentSent = useRef<object | null>(null);
+    useEffect(() => {
+        if (!final || !reading?.question || !cups?.outcome || intentSent.current === cups) return;
+        intentSent.current = cups;
+        fetch("/api/intent", {
+            method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
+            body: JSON.stringify({
+                question: reading.question, topics: reading.topicsEn, outcome: cups.outcome, band: final.band,
+                score: reading.timing.score, verdict: final.key, hexagram: cast?.primary.number ?? "", locale,
+            }),
+        }).catch(() => { /* logging is best-effort */ });
+    }, [final, reading, cups, cast, locale]);
 
     // Re-ask discipline: once a verdict is reached, the same question is sealed for 24h.
     useEffect(() => {
@@ -290,7 +322,7 @@ export default function ShunshiApp() {
             )}
 
             <div className="mx-auto max-w-6xl space-y-12 px-4 pt-8 sm:space-y-16 sm:pt-10">
-                <form ref={askRef} id="ask" onSubmit={read} className="shunshi-panel scroll-mt-40">
+                <form ref={askRef} id="ask" onSubmit={read} autoComplete="off" className="shunshi-panel scroll-mt-40">
                     <SectionTitle n="一" zh="问 · 生辰与所问" en="Ask · birth moment and question" />
                     <label className="mt-5 block text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--muted)]">
                         {isEn ? "The action you are weighing" : "所问之事 · The action you are weighing"}
@@ -351,6 +383,12 @@ export default function ShunshiApp() {
                     <button disabled={loading} className="shunshi-btn-primary mt-6 w-full py-3.5 text-base">
                         {loading ? (isEn ? "Casting…" : "推演中…") : (isEn ? "Read the moment" : "起盘 · Read the moment")}
                     </button>
+                    <div className="mt-3 flex flex-wrap items-start justify-between gap-3 text-[11px] leading-relaxed text-[var(--muted)]">
+                        <p className="max-w-measure">{isEn
+                            ? "Privacy: your question and its outcome are recorded anonymously to improve Shunshi. Birth details, location and IP address are never stored, and this page clears them after 15 minutes of inactivity."
+                            : "隐私：所问之事及其结果会匿名记录以改进顺势；生辰、位置与 IP 绝不保存，页面闲置 15 分钟后自动清除。"}</p>
+                        <button type="button" onClick={clearAll} className="shrink-0 underline hover:text-[var(--navy)]">{isEn ? "Clear my details" : "清除我的资料"}</button>
+                    </div>
                     {error && <p className="mt-3 border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700" style={{ borderRadius: 10 }}>{error}</p>}
                 </form>
 
