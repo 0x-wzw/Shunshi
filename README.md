@@ -57,6 +57,18 @@ Verified against classical references in the test suite: the 《梅花易数》 
 Other pages: `/luopan` (罗盘) · `/ziwei` (full chart, readings, decision timing) · `/heming` (合盘) · `/bazi` (Bazi report) ·
 `/library` (古籍) · `/celestial`.
 
+### Deploy on Vercel
+
+1. In Vercel: **Add New → Project → Import** `0x-wzw/Shunshi` (framework auto-detects Next.js; `vercel.json`
+   pins functions to Singapore, `sin1`). Every push to `main` then deploys to production; PRs get previews.
+2. **Settings → Environment Variables** (Production): `SHUNSHI_VISITOR_SECRET` (`openssl rand -hex 32`) and, for the
+   inquiry log, `SHUNSHI_SHEETS_ID`, `SHUNSHI_SHEETS_CLIENT_EMAIL`, `SHUNSHI_SHEETS_PRIVATE_KEY` (see `.env.example`).
+   Vercel sets `X-Forwarded-For`, so the per-IP reset works without extra config.
+3. On Vercel the main app (`/`, `/luopan`, `/ziwei` charts, `/heming`, `/bazi`) is pure TypeScript and runs as is.
+   `/api/shunshi` (legacy) needs Python 3 and is unavailable there; Zi Wei text readings need `data/readings`,
+   which is fetched (`npm run readings:fetch`), not committed — without it those endpoints answer with a hint.
+   Use the Dockerfile for a host that provides both.
+
 ---
 
 ## Timing × Action — 奇门 · 六爻 · 顺势
