@@ -32,6 +32,27 @@ function localNow() {
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:00`;
 }
 
+const ASK_GATE_KEY = "shunshi.ask-gate.v1";
+const ASK_GATE_MS = 24 * 60 * 60 * 1000;
+
+function questionKey(q: string) {
+    return q.trim().replace(/\s+/g, " ").toLocaleLowerCase();
+}
+function readAskGates(): Record<string, number> {
+    try { return JSON.parse(localStorage.getItem(ASK_GATE_KEY) || "{}") as Record<string, number>; }
+    catch { return {}; }
+}
+function gateRemaining(q: string, now = Date.now()) {
+    const at = readAskGates()[questionKey(q)];
+    return at ? Math.max(0, at + ASK_GATE_MS - now) : 0;
+}
+function formatRemaining(ms: number) {
+    const totalMinutes = Math.max(1, Math.ceil(ms / 60_000));
+    const h = Math.floor(totalMinutes / 60);
+    const m = totalMinutes % 60;
+    return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
 export default function ShunshiApp() {
     const { locale, t } = useLocale();
     const isEn = locale === "en";
@@ -49,6 +70,10 @@ export default function ShunshiApp() {
     const [pin, setPin] = useState<Pin | null>(null);
     const [round, setRound] = useState(0);
     const [showPin, setShowPin] = useState(false);
+    const [gateMs, setGateMs] = useState(0);
+    const [gateOpen, setGateOpen] = useState(false);
+    const [gateAck, setGateAck] = useState(false);
+    const gateRecorded = useRef<DivinationReading | null>(null);
     const askRef = useRef<HTMLFormElement>(null);
     const chartsRef = useRef<HTMLDivElement>(null);
     const guaRef = useRef<HTMLElement>(null);
@@ -66,6 +91,14 @@ export default function ShunshiApp() {
 
     async function read(e: React.FormEvent) {
         e.preventDefault();
+        const remaining = gateRemaining(form.question);
+        if (remaining > 0) {
+            setError(isEn
+                ? `初筮告，再三渎 — this same question is sealed for ${formatRemaining(remaining)}. Reflect on the earlier verdict, or ask a different question.`
+                : `初筮告，再三渎 — 同一事尚需 ${formatRemaining(remaining)} 方可再问。请先三思前断，或另问一事。`);
+            askRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+            return;
+        }
         setLoading(true); setError(null); setCast(null); setCups(null); setRound((r) => r + 1);
         const [year, month, day] = form.date.split("-").map(Number);
         const [clockHour, clockMinute] = form.time.split(":").map(Number);
@@ -107,6 +140,40 @@ export default function ShunshiApp() {
     }
 
     const final = reading && cups?.outcome ? verdict(cups.outcome, reading.timing.score) : null;
+
+    // Re-ask discipline: once a verdict is reached, the same question is sealed for 24h.
+    useEffect(() => {
+        if (!final || !reading?.question) return;
+        const key = questionKey(reading.question);
+        if (gateRecorded.current === reading) return;
+        gateRecorded.current = reading;
+        const gates = readAskGates();
+        gates[key] = Date.now();
+        try { localStorage.setItem(ASK_GATE_KEY, JSON.stringify(gates)); } catch { /* storage disabled */ }
+        setGateOpen(false); setGateAck(false);
+    }, [final, reading?.question]);
+
+    useEffect(() => {
+        if (!reading?.question) { setGateMs(0); return; }
+        const tick = () => setGateMs(gateRemaining(reading.question || ""));
+        tick();
+        const timer = window.setInterval(tick, 30_000);
+        return () => window.clearInterval(timer);
+    }, [reading?.question, !!final]);
+
+    function recastCoins() {
+        setCups(null); setRound((r) => r + 1); setCast(null);
+    }
+    function proceedDespiteGate() {
+        if (!gateAck || !reading?.question) return;
+        const gates = readAskGates();
+        delete gates[questionKey(reading.question)];
+        try { localStorage.setItem(ASK_GATE_KEY, JSON.stringify(gates)); } catch { /* storage disabled */ }
+        setGateMs(0); setGateOpen(false); setGateAck(false);
+        gateRecorded.current = null;
+        recastCoins();
+    }
+
     // 问(0) → after reading, 命 is done and 卦(2) is current → 杯(3) → 断(4); 因 unlocked with verdict
     const step = !reading ? 0 : !cast ? 2 : !cups ? 3 : 4;
     const marks = {
@@ -460,8 +527,38 @@ export default function ShunshiApp() {
                                         )}
                                     </div>
                                 </div>
-                                <div className="mt-5 flex flex-wrap gap-3">
-                                    <button type="button" onClick={() => { setCups(null); setRound((r) => r + 1); setCast(null); }}
+                                <div className="mt-5 rounded-xl border border-[var(--gold)]/45 bg-[color-mix(in_srgb,var(--gold)_8%,white)] p-4" style={{ borderRadius: 10 }}>
+                                    <p className="font-serif-cn text-sm font-bold text-[var(--navy)]">
+                                        {isEn ? "初筮告，再三渎 — re-asking discipline" : "初筮告，再三渎 — 再问之戒"}
+                                    </p>
+                                    <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">
+                                        {isEn
+                                            ? "The first divination answers; repeated asking is importunity. Before asking the same question again: reflect on this verdict, confirm the facts or timing have materially changed, and wait a day. A new question is always welcome."
+                                            : "初筮告，再三渎，渎则不告。同一事再问之前，须先三思此断，确认事实时势确有变化，并隔日再卜。另问一事，随时可以。"}
+                                    </p>
+                                    {gateMs > 0 && (
+                                        <p className="mt-2 text-xs font-semibold text-rose-700">
+                                            {isEn ? "Same question re-opens in " : "同一事可再问："}{formatRemaining(gateMs)}
+                                        </p>
+                                    )}
+                                    {gateOpen && (
+                                        <div className="mt-3 space-y-3 border-t border-[var(--gold)]/30 pt-3">
+                                            <label className="flex items-start gap-2.5 text-xs leading-relaxed text-[var(--fg)]">
+                                                <input type="checkbox" checked={gateAck} onChange={(e) => setGateAck(e.target.checked)}
+                                                    className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--navy)]" />
+                                                <span>{isEn
+                                                    ? "I have reflected on this verdict, and the facts, the action, or the timing have genuinely changed — not just the wording."
+                                                    : "我已三思此断，且事实、所行之事或时势确有变化，并非只改换字句。"}</span>
+                                            </label>
+                                            <button type="button" onClick={proceedDespiteGate} disabled={!gateAck}
+                                                className="shunshi-btn-ghost text-xs disabled:cursor-not-allowed disabled:opacity-40">
+                                                {isEn ? "Confirm changed circumstances and recast" : "确认情形已变，重新起卦"}
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="mt-4 flex flex-wrap gap-3">
+                                    <button type="button" onClick={() => gateMs > 0 ? setGateOpen((v) => !v) : recastCoins()}
                                         className="shunshi-btn-ghost">
                                         {isEn ? "Recast coins & cups" : "重新摇卦掷杯"}
                                     </button>
