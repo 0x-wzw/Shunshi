@@ -6,15 +6,15 @@ import { useEffect, useState } from "react";
 import { useLocale } from "@/components/LocaleProvider";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 
-const PRIMARY = { href: "/", label: { "zh-Hans": "占卜", "zh-Hant": "占卜", en: "Divination" } };
+const PRIMARY = { href: "/", label: { "zh-Hans": "占卜", en: "Divination" } };
 
 const TOOLS = [
-    { href: "/ziwei", label: { "zh-Hans": "紫微", "zh-Hant": "紫微", en: "Zi Wei" } },
-    { href: "/luopan", label: { "zh-Hans": "罗盘", "zh-Hant": "羅盤", en: "Compass" } },
-    { href: "/heming", label: { "zh-Hans": "合盘", "zh-Hant": "合盤", en: "Compatibility" } },
-    { href: "/bazi", label: { "zh-Hans": "八字", "zh-Hant": "八字", en: "Bazi" } },
-    { href: "/library", label: { "zh-Hans": "古籍", "zh-Hant": "古籍", en: "Classics" } },
-    { href: "/celestial", label: { "zh-Hans": "天象", "zh-Hant": "天象", en: "Celestial" } },
+    { href: "/ziwei", label: { "zh-Hans": "紫微", en: "Zi Wei" } },
+    { href: "/luopan", label: { "zh-Hans": "罗盘", en: "Compass" } },
+    { href: "/heming", label: { "zh-Hans": "合盘", en: "Compatibility" } },
+    { href: "/bazi", label: { "zh-Hans": "八字", en: "Bazi" } },
+    { href: "/library", label: { "zh-Hans": "古籍", en: "Classics" } },
+    { href: "/celestial", label: { "zh-Hans": "天象", en: "Celestial" } },
 ];
 
 function linkClass(active: boolean) {
@@ -37,7 +37,7 @@ export function SiteNav() {
                 style={{ backgroundColor: "rgba(7,21,38,0.96)" }}
                 aria-label="Primary">
                 <Link href="/" className="group flex shrink-0 items-baseline gap-2 rounded-full px-2 py-1" onClick={() => setOpen(false)}>
-                    <span className="font-serif-cn text-xl font-bold tracking-[0.14em] text-[var(--gold)] transition group-hover:brightness-110 sm:text-2xl">顺势</span>
+                    <span className="font-serif-cn text-xl font-bold tracking-[0.14em] text-[var(--gold)] transition group-hover:brightness-110 sm:text-2xl" lang="zh">顺势</span>
                     <span className="hidden font-display text-[10px] tracking-[0.22em] text-white/70 sm:inline">SHUNSHI</span>
                 </Link>
 

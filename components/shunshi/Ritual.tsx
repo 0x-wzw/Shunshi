@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { coinLine, type LineValue } from "@/lib/iching";
+import { useLocale } from "@/components/LocaleProvider";
 import { classifyThrow, evaluateShengbei, MAX_THROWS, randomThrow, type CupThrow, type ShengbeiResult } from "@/lib/divination/shengbei";
 
 function randomCoins(): [boolean, boolean, boolean] {
@@ -11,12 +12,17 @@ function randomCoins(): [boolean, boolean, boolean] {
 }
 
 const LINE_NAME: Record<LineValue, string> = { 6: "老阴 ×", 7: "少阳", 8: "少阴", 9: "老阳 ○" };
+const LINE_NAME_EN: Record<LineValue, string> = { 6: "old yin × (moving)", 7: "young yang", 8: "young yin", 9: "old yang ○ (moving)" };
+const LINE_ZH = ["初", "二", "三", "四", "五", "上"];
+const LINE_EN = ["1st (bottom)", "2nd", "3rd", "4th", "5th", "6th (top)"];
+const THROW_EN: Record<CupThrow, string> = { 圣杯: "Yes", 笑杯: "Laughing", 阴杯: "No" };
 
 /** 三钱摇卦: six throws, bottom line first. 背 counts 3, 字 counts 2 (火珠林). */
 export function CoinToss({ onComplete, disabled }: { onComplete: (values: LineValue[]) => void; disabled?: boolean }) {
     const [values, setValues] = useState<LineValue[]>([]);
     const [coins, setCoins] = useState<[boolean, boolean, boolean] | null>(null);
     const [spin, setSpin] = useState(0);
+    const en = useLocale().locale === "en";
 
     function toss() {
         if (values.length >= 6) return;
@@ -34,19 +40,19 @@ export function CoinToss({ onComplete, disabled }: { onComplete: (values: LineVa
                 {[0, 1, 2].map((i) => (
                     <div key={`${spin}-${i}`} className={`flex h-14 w-14 items-center justify-center border-2 border-[#8A6D2B] font-serif-cn text-lg font-bold shadow-inner ${spin ? "animate-coin" : ""} ${coins ? (coins[i] ? "bg-[var(--gold)] text-[var(--navy)]" : "bg-[var(--gold-soft)] text-[#5B4A1E]") : "bg-[var(--gold-soft)] text-[#8A6D2B]"}`}
                         style={{ borderRadius: 999 }}>
-                        {coins ? (coins[i] ? "背" : "字") : "钱"}
+                        {en ? (coins ? (coins[i] ? "3" : "2") : "·") : (coins ? (coins[i] ? "背" : "字") : "钱")}
                     </div>
                 ))}
                 <button type="button" onClick={toss} disabled={disabled || values.length >= 6}
                     className="shunshi-btn-primary ml-1">
-                    {values.length >= 6 ? "卦成" : `摇第${["初", "二", "三", "四", "五", "上"][values.length]}爻`}
+                    {values.length >= 6 ? (en ? "Hexagram complete" : "卦成") : (en ? `Cast line ${values.length + 1} of 6` : `摇第${LINE_ZH[values.length]}爻`)}
                 </button>
             </div>
             <ol className="mt-4 flex flex-col-reverse gap-1.5 text-xs text-[var(--muted)]">
                 {values.map((v, i) => (
                     <li key={i} className="animate-rise">
-                        <span className="inline-block w-10 text-[var(--muted)]/80">{["初", "二", "三", "四", "五", "上"][i]}爻</span>
-                        <span className={v === 6 || v === 9 ? "font-semibold text-[#8A6D2B]" : ""}>{v} · {LINE_NAME[v]}</span>
+                        <span className={`inline-block text-[var(--muted)]/80 ${en ? "w-20" : "w-10"}`}>{en ? LINE_EN[i] : `${LINE_ZH[i]}爻`}</span>
+                        <span className={v === 6 || v === 9 ? "font-semibold text-[#8A6D2B]" : ""}>{v} · {en ? LINE_NAME_EN[v] : LINE_NAME[v]}</span>
                     </li>
                 ))}
             </ol>
@@ -77,6 +83,7 @@ export function CupRitual({ onComplete, disabled }: { onComplete: (r: ShengbeiRe
     const [last, setLast] = useState<[boolean, boolean] | null>(null);
     const [n, setN] = useState(0);
     const state = evaluateShengbei(throws);
+    const en = useLocale().locale === "en";
 
     function toss() {
         if (state.complete) return;
@@ -98,13 +105,13 @@ export function CupRitual({ onComplete, disabled }: { onComplete: (r: ShengbeiRe
                 </div>
                 <button type="button" onClick={toss} disabled={disabled || state.complete}
                     className="shunshi-btn-ritual">
-                    {state.complete ? "掷毕" : `掷第${throws.length + 1}杯`}
+                    {state.complete ? (en ? "Done" : "掷毕") : (en ? `Throw ${throws.length + 1}` : `掷第${throws.length + 1}杯`)}
                 </button>
-                <span className="text-xs text-[var(--muted)]">{throws.length}/{MAX_THROWS} · 三圣杯为允</span>
+                <span className="text-xs text-[var(--muted)]">{throws.length}/{MAX_THROWS} · {en ? "three “yes” throws endorse" : "三圣杯为允"}</span>
             </div>
             <div className="mt-4 flex flex-wrap gap-2" aria-live="polite">
                 {throws.map((t, i) => (
-                    <span key={i} className={`animate-rise border px-3 py-1 text-sm font-semibold ${THROW_STYLE[t]}`} style={{ borderRadius: 10 }}>{t}</span>
+                    <span key={i} className={`animate-rise border px-3 py-1 text-sm font-semibold ${THROW_STYLE[t]}`} style={{ borderRadius: 10 }}>{en ? THROW_EN[t] : t}</span>
                 ))}
             </div>
         </div>

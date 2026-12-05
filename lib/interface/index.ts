@@ -14,7 +14,7 @@ import { castLiuyao, readout as liuyaoReadout, type CastInput, type QuestionCate
 import type { ActionOutcome } from '../divination/shengbei';
 import { verdict, type Verdict } from '../divination/verdict';
 
-export type Locale = 'zh-Hans' | 'zh-Hant' | 'en';
+export type Locale = 'zh-Hans' | 'en';
 
 export interface InterfaceInput {
   qimen: QimenInput;

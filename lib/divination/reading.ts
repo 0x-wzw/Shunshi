@@ -26,6 +26,7 @@ import type { ChartRequest } from '../shunshi/input';
 import { BRANCHES } from '../ziwei/constants';
 import { calculateTrueSolarTime, shiftGregorianDate } from '../ziwei/true-solar-time';
 import type { DushuInput, MingInput } from './five';
+import { ELEMENT_EN, LAYER_EN, RELATION_EN, SIHUA_EN, STEM_PINYIN, STRENGTH_EN, TIYONG_EN, hexagramEn, palaceEn, starShort, trigramEn } from '../i18n/terms-en';
 
 const STEM_ELEMENT: Record<string, Element> = { 甲: '木', 乙: '木', 丙: '火', 丁: '火', 戊: '土', 己: '土', 庚: '金', 辛: '金', 壬: '水', 癸: '水' };
 const BRANCH_ELEMENT: Record<string, Element> = { 子: '水', 丑: '土', 寅: '木', 卯: '木', 辰: '土', 巳: '火', 午: '火', 未: '土', 申: '金', 酉: '金', 戌: '土', 亥: '水' };
@@ -52,6 +53,9 @@ export interface MomentHexagram {
 export interface TimingComponent {
   source: string;
   detail: string;
+  /** English rendering of `source` / `detail` for the EN interface. */
+  sourceEn: string;
+  detailEn: string;
   /** −2 … +2 */
   score: number;
   weight: number;
@@ -60,6 +64,7 @@ export interface TimingComponent {
 export interface DivinationReading {
   question: string;
   topics: string[];
+  topicsEn: string[];
   palaces: string[];
   time: { trueSolar: string; notes: string[]; shichen: string };
   bazi: BaziSummary;
@@ -70,13 +75,15 @@ export interface DivinationReading {
     shenZhu?: string;
     emphasis: string;
     dayEmphasis: string | null;
+    /** English rendering of `emphasis`. */
+    emphasisEn: string;
     patterns: string[];
   };
   kua: KuaReading;
   natal: MomentHexagram;
   moment: MomentHexagram;
   timing: { score: number; band: TimingBand; components: TimingComponent[] };
-  windows: Array<{ date: string; score: number; band: TimingBand; hexagram: string }>;
+  windows: Array<{ date: string; score: number; band: TimingBand; hexagram: string; hexagramNumber: number }>;
   /** Present when the request carried a location pin: the asking moment in local true solar time. */
   ask: { longitude: number; clock: string; trueSolar: string; shichen: string; correctionMinutes: number } | null;
   /** Chart-derived inputs for the 五因 panel (lib/divination/five.ts). */
@@ -102,6 +109,14 @@ function baziSummary(pillars: [string, string, string, string]): BaziSummary {
     strength: strong ? '偏强' : '偏弱',
     favours: strong ? '喜泄耗克（我生、我克、克我）' : '喜生扶（生我、比和）',
   };
+}
+
+/** English version of the calibration's one-line 流年 emphasis (where 禄 and 忌 land). */
+function emphasisEn(ln: { year: number; stem: string; transforms: Array<{ type: string; star: string; palace: string | null }> }): string {
+  const lu = ln.transforms.find((l) => l.type === '禄');
+  const ji = ln.transforms.find((l) => l.type === '忌');
+  return `${ln.year} (year stem ${STEM_PINYIN[ln.stem] ?? ln.stem}): Prosperity on ${lu ? starShort(lu.star) : '?'} lands in the ${palaceEn(lu?.palace)} — push ahead there; ` +
+    `Obstruction on ${ji ? starShort(ji.star) : '?'} lands in the ${palaceEn(ji?.palace)} — be defensive there and keep a margin.`;
 }
 
 function lunarOf(t: TargetMoment) {
@@ -130,6 +145,8 @@ function baziRelationScore(b: BaziSummary, m: MomentHexagram): TimingComponent {
   return {
     source: '八字 · 日主',
     detail: `日主${b.dayMaster}${b.dayMasterElement}${b.strength}，当下用卦${yongEl}对日主为「${rel}」，${good ? '合' : '不合'}所喜`,
+    sourceEn: 'Bazi · day master',
+    detailEn: `Day master ${STEM_PINYIN[b.dayMaster] ?? b.dayMaster} ${ELEMENT_EN[b.dayMasterElement]} is ${STRENGTH_EN[b.strength]}; the moment's active trigram is ${ELEMENT_EN[yongEl]}, which ${RELATION_EN[rel]} — ${good ? 'favourable' : 'not favourable'} for this chart`,
     score: good ? 2 : -2,
     weight: 0.2,
   };
@@ -148,6 +165,10 @@ function timingFor(
       detail: moment.tiYong
         ? `${moment.cast.primary.fullName}，${moment.tiYong.relation}（体${moment.tiYong.ti}${TRIGRAMS[moment.tiYong.ti].element}·用${moment.tiYong.yong}${TRIGRAMS[moment.tiYong.yong].element}）`
         : `${moment.cast.primary.fullName}，静卦`,
+      sourceEn: 'I Ching · moment hexagram',
+      detailEn: moment.tiYong
+        ? `${hexagramEn(moment.cast.primary.number).title}: ${TIYONG_EN[moment.tiYong.relation].relation.toLowerCase()} (you = ${trigramEn(moment.tiYong.ti)}, ${ELEMENT_EN[TRIGRAMS[moment.tiYong.ti].element]}; matter = ${trigramEn(moment.tiYong.yong)}, ${ELEMENT_EN[TRIGRAMS[moment.tiYong.yong].element]})`
+        : `${hexagramEn(moment.cast.primary.number).title}: no moving line, read the Judgement`,
       score: moment.tiYong?.score ?? 0,
       weight: 0.4,
     },
@@ -156,6 +177,10 @@ function timingFor(
       detail: zw.factors.length
         ? zw.factors.map((f) => `${{ liuNian: '流年', liuYue: '流月', liuRi: '流日', liuShi: '流时' }[f.layer]}${f.star}化${f.type}入${f.palace}`).join('；')
         : `本时四化未入${palaces.join('、')}或命宫`,
+      sourceEn: 'Zi Wei · year, month, day, hour',
+      detailEn: zw.factors.length
+        ? zw.factors.map((f) => `${LAYER_EN[f.layer]}: ${starShort(f.star)} ${SIHUA_EN[f.type] ?? f.type} enters the ${palaceEn(f.palace)}`).join('; ')
+        : `No transformation this hour reaches the ${['命宫', ...palaces].map(palaceEn).join(', ')}`,
       score: Math.round(zwNorm * 100) / 100,
       weight: 0.4,
     },
@@ -207,7 +232,7 @@ export function divinationReading(req: ChartRequest, now: Date = new Date()): Di
     const d = new Date(Date.UTC(target.year, target.month - 1, target.day + i));
     const t = { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate(), hour: target.hour };
     const r = timingFor(chart, bazi, palaces, t);
-    windows.push({ date: `${t.year}-${String(t.month).padStart(2, '0')}-${String(t.day).padStart(2, '0')}`, score: r.score, band: timingBand(r.score), hexagram: r.moment.cast.primary.fullName });
+    windows.push({ date: `${t.year}-${String(t.month).padStart(2, '0')}-${String(t.day).padStart(2, '0')}`, score: r.score, band: timingBand(r.score), hexagram: r.moment.cast.primary.fullName, hexagramNumber: r.moment.cast.primary.number });
   }
   windows.sort((a, b) => b.score - a.score || a.date.localeCompare(b.date));
 
@@ -223,6 +248,7 @@ export function divinationReading(req: ChartRequest, now: Date = new Date()): Di
   return {
     question: req.question,
     topics: topics.map((t) => `${TOPIC_LABELS[t].zh}`),
+    topicsEn: topics.map((t) => TOPIC_LABELS[t].en),
     palaces: ['命宫', ...palaces],
     time: {
       trueSolar: `${moment.solarDate.year}-${moment.solarDate.month}-${moment.solarDate.day} ${String(moment.solarHour).padStart(2, '0')}:${String(moment.solarMinute).padStart(2, '0')}`,
@@ -236,6 +262,7 @@ export function divinationReading(req: ChartRequest, now: Date = new Date()): Di
       mingZhu: cal.natal.mingZhu,
       shenZhu: cal.natal.shenZhu,
       emphasis: cal.timing.emphasis,
+      emphasisEn: emphasisEn(cal.timing.liuNian),
       dayEmphasis: cal.timing.dayEmphasis,
       patterns: cal.natal.patterns.slice(0, 6).map((p) => p.name),
     },

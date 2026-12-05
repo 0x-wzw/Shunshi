@@ -2,11 +2,10 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 
-export type Locale = "zh-Hans" | "zh-Hant" | "en";
+export type Locale = "zh-Hans" | "en";
 
 export const LOCALES: Array<{ id: Locale; label: string }> = [
     { id: "zh-Hans", label: "简体" },
-    { id: "zh-Hant", label: "繁體" },
     { id: "en", label: "EN" },
 ];
 
