@@ -75,6 +75,7 @@ export default function ShunshiApp() {
     const [gateAck, setGateAck] = useState(false);
     const gateRecorded = useRef<DivinationReading | null>(null);
     const askRef = useRef<HTMLFormElement>(null);
+    const questionRef = useRef<HTMLTextAreaElement>(null);
     const chartsRef = useRef<HTMLDivElement>(null);
     const guaRef = useRef<HTMLElement>(null);
     const cupRef = useRef<HTMLElement>(null);
@@ -134,9 +135,17 @@ export default function ShunshiApp() {
         setTimeout(() => verdictRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
     }
 
+    // "Ask another question": start a fresh question, keep the birth details and location pin.
+    // Clears the sealed question (otherwise an immediate re-submit hits the 初筮告 gate),
+    // re-stamps the asking moment to now, and drops any open re-ask confirmation.
     function resetQuestion() {
         setReading(null); setCast(null); setCups(null); setError(null); setSelected(undefined);
-        setTimeout(() => askRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 40);
+        setGateOpen(false); setGateAck(false); setGateMs(0);
+        setForm((f) => ({ ...f, question: "", when: localNow() }));
+        setTimeout(() => {
+            askRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+            questionRef.current?.focus({ preventScroll: true });
+        }, 40);
     }
 
     const final = reading && cups?.outcome ? verdict(cups.outcome, reading.timing.score) : null;
@@ -276,7 +285,7 @@ export default function ShunshiApp() {
                     <SectionTitle n="一" zh="问 · 生辰与所问" en="Ask · birth moment and question" />
                     <label className="mt-5 block text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--muted)]">
                         {isEn ? "The action you are weighing" : "所问之事 · The action you are weighing"}
-                        <textarea required maxLength={500} rows={3} className="shunshi-input mt-2.5 text-base leading-relaxed" value={form.question}
+                        <textarea ref={questionRef} required maxLength={500} rows={3} className="shunshi-input mt-2.5 text-base leading-relaxed" value={form.question}
                             placeholder={isEn
                                 ? "e.g. Should I accept the subsidiary MD role this quarter?"
                                 : "例：我是否应在本季度接任上市子公司的董事经理？"}
