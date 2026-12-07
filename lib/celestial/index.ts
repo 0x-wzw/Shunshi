@@ -78,6 +78,7 @@ export {
     // Position calculations
     calculateHeliocentricPosition,
     calculateGeocentricPosition,
+    eclipticLongitude,
     
     // Event calculations
     findNextConjunction,
@@ -178,7 +179,7 @@ export type {
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { dateToJulianDate, calculateDayPillar, mod360 } from './time';
-import { calculateHeliocentricPosition } from './ephemeris';
+import { eclipticLongitude } from './ephemeris';
 import { HEXAGRAM_BY_NUMBER, jdnToHexagram, hexagramBaziResonance } from './hexagrams';
 import { calculateCosmicElementBalance, calculateAspects, mapZodiacPosition, ResonancePattern } from './astronomy';
 
@@ -224,18 +225,19 @@ export interface KairosCelestialSnapshot {
  */
 export function generateCelestialSnapshot(date: Date = new Date()): KairosCelestialSnapshot {
     const jdn = dateToJulianDate(date);
-    const dayPillar = calculateDayPillar(Math.floor(jdn));
-    const hexagram = jdnToHexagram(jdn);
+    const civilDay = Math.floor(jdn + 0.5); // Julian Day Number of the UTC civil date (JD starts at noon)
+    const dayPillar = calculateDayPillar(civilDay);
+    const hexagram = jdnToHexagram(civilDay);
     
     // Planetary positions
     const planets = ['mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
     const planetary = planets.map(p => {
-        const pos = calculateHeliocentricPosition(p, date);
-        const zodiac = mapZodiacPosition(pos.longitude);
+        const longitude = eclipticLongitude(p, date);
+        const zodiac = mapZodiacPosition(longitude);
         
         return {
             planet: p,
-            longitude: pos.longitude,
+            longitude,
             zodiacSign: zodiac.sign,
             chineseBranch: zodiac.chineseBranch,
             isRetrograde: false // Simplified - would need historical comparison
