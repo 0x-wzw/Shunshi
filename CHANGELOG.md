@@ -27,6 +27,8 @@ numbers wrong. All other pages were clean.
 - **Great conjunctions** reported today's date; they now land on the documented dates and signs
   (2000-05-28 Taurus, 2020-12-21 Aquarius, 2040-10-31 Libra).
 - New regression suite `celestial.test.ts` pins all of the above (32 suites).
+- **Next.js 16.2.9 → 16.5.0**: fixes the intermittent `next/font/google queries have exactly one entry` build
+  failure (vercel/next.js#99114), which hit CI twice when Google Fonts returned extensionless font URLs.
 
 ## v5.2.1 — Privacy hardening
 
