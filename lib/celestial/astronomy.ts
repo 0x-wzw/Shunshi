@@ -130,7 +130,9 @@ export function calculateGreatConjunction(
     elementShift: 'same' | 'triangular' | 'mutation';
 }> {
     const results: ReturnType<typeof calculateGreatConjunction> = [];
-    let searchDate = new Date(startDate);
+    // The geocentric conjunction can fall up to ~400 days either side of the heliocentric one, so start
+    // the search that far back and drop any conjunction that is already past.
+    let searchDate = new Date(startDate.getTime() - 400 * 86_400_000);
     
     // Great conjunction approx every 19.85 years
     // Full cycle through zodiac: ~238 years (12 conjunctions)
@@ -144,7 +146,7 @@ export function calculateGreatConjunction(
         return d > 180 ? 360 - d : d;
     };
 
-    for (let i = 0; i < count; i++) {
+    for (let guard = 0; results.length < count && guard < count + 2; guard++) {
         // Jupiter laps Saturn once per ~19.86 years: the heliocentric gap J−S grows steadily and wraps
         // 360°→0° at the conjunction. Step 10 days to find the wrap, then bisect to the day.
         let t = searchDate.getTime();
@@ -165,6 +167,7 @@ export function calculateGreatConjunction(
             if (sep < bestSep) { bestSep = sep; best = hi + d * DAY; }
         }
         const conjunctionDate = new Date(best);
+        if (best < startDate.getTime()) { searchDate = new Date(hi + 10 * 365 * DAY); continue; }
         const longitude = eclipticLongitude('jupiter', conjunctionDate);
         const signIndex = Math.floor(longitude / 30);
         const signs = ['aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo',

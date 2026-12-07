@@ -40,4 +40,10 @@ gc.forEach((c, i) => {
     assert.equal(c.sign, sign);
 });
 
+// The next conjunction is never skipped or already past, whichever side of the heliocentric one we start on
+const next = (d: string) => calculateGreatConjunction(new Date(d), 1)[0].date.toISOString().slice(0, 10);
+assert.ok(next('2020-11-15').startsWith('2020-12'), next('2020-11-15'));
+assert.ok(next('2000-06-10').startsWith('2020-12'), next('2000-06-10'));
+assert.ok(next('2000-05-01').startsWith('2000-05'), next('2000-05-01'));
+
 console.log('celestial: OK');
