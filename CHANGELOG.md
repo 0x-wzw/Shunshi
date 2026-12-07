@@ -9,6 +9,21 @@ to `main` and publishes any version here that has no tag yet:
 
 To ship a release: bump `package.json`, add its section at the top, merge to `main`.
 
+## v5.2.3 — Zi Wei readings for every year on Vercel
+
+- **Fixed: `/ziwei` written readings failed on the live site** ("readings for 1980 not indexed in
+  /var/task/data/readings/v4"). Charts were fine; the interpretation dataset (~520 MB indexed) is over Vercel's
+  250 MB function limit and was never deployed, so only years present on the server could be read.
+- **On-demand fetch.** A birth year missing from `data/readings` is now downloaded from the upstream release
+  (~2 MB), checked against the release MANIFEST (SHA-256 and chart count), re-chunked into monthly files under a
+  writable cache (`/tmp` on Vercel) and served. Costs ~9 s on the first request for a year per instance, ~0.1 s
+  after. Concurrent requests for one year share one download; a failed or tampered download leaves nothing behind
+  and answers 503 with a retry hint. `SHUNSHI_READINGS_FETCH=0` turns it off; `SHUNSHI_READINGS_CACHE_DIR` moves it.
+- Reading and timing routes allow 60 s (`maxDuration`) to cover the first fetch. Indexing uses a 16 MB zstd
+  window (peak ~450 MB memory, down from ~1.25 GB with the CLI's 128 MB window).
+- New regression suite `readings-fetch` (stubbed network): dedupe, warm cache, integrity failure, unsorted input,
+  kill switch.
+
 ## v5.2.1 — Privacy hardening
 
 - **No question text left on the device.** The 24h re-ask seal now stores a one-way hash of the question,

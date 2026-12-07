@@ -65,9 +65,9 @@ Other pages: `/luopan` (罗盘) · `/ziwei` (full chart, readings, decision timi
    inquiry log, `SHUNSHI_SHEETS_ID`, `SHUNSHI_SHEETS_CLIENT_EMAIL`, `SHUNSHI_SHEETS_PRIVATE_KEY` (see `.env.example`).
    Vercel sets `X-Forwarded-For`, so the per-IP reset works without extra config.
 3. On Vercel the main app (`/`, `/luopan`, `/ziwei` charts, `/heming`, `/bazi`) is pure TypeScript and runs as is.
-   `/api/shunshi` (legacy) needs Python 3 and is unavailable there; Zi Wei text readings need `data/readings`,
-   which is fetched (`npm run readings:fetch`), not committed — without it those endpoints answer with a hint.
-   Use the Dockerfile for a host that provides both.
+   `/api/shunshi` (legacy) needs Python 3 and is unavailable there; use the Dockerfile for a host that has it.
+   Zi Wei text readings work without `data/readings`: the first request for a birth year downloads that year
+   (~2 MB, SHA-256 verified) and indexes it into `/tmp` (~9 s once per instance; later lookups ~0.1 s).
 
 ---
 
@@ -213,7 +213,9 @@ npm run readings:fetch -- --all               # 1950–2026, ~161 MB download, ~
 ```
 
 Each year is re-chunked into monthly zstd files, so a lookup decompresses ~60 MB (~0.5 s) once and
-caches the result. Every response checks that the dataset's 命宫 star matches this engine's chart
+caches the result. A year missing from `data/readings` (or `SHUNSHI_READINGS_DIR`) is fetched and indexed on
+first request into `SHUNSHI_READINGS_CACHE_DIR` (default `<tmpdir>/shunshi-readings`); set
+`SHUNSHI_READINGS_FETCH=0` to turn that off and answer with the `readings:fetch` hint instead. Every response checks that the dataset's 命宫 star matches this engine's chart
 and warns on drift.
 
 **Licensing — read before a commercial deployment.** Engine, Ni hexagram/feng shui notes and the

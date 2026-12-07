@@ -6,6 +6,8 @@ import { READING_TOPICS, topicsForQuestion } from "@/lib/readings";
 import { BirthInputError } from "@/lib/time/birth-moment";
 
 export const runtime = "nodejs";
+// First request for a birth year downloads + indexes it (~8 s); see lib/readings/fetch-year.ts.
+export const maxDuration = 60;
 
 /**
  * POST /api/ziwei/reading

@@ -1,9 +1,11 @@
 /**
  * Interpretation readings — lookup into the ziwei-doushu v4.0 dataset (674,976 charts × 13 topics).
  *
- * Data is fetched and indexed on demand by `npm run readings:fetch` into monthly zstd chunks
- * (see scripts/readings/fetch.mjs). A lookup decompresses one month (~60 MB, ~0.3 s) and scans
- * for the chart key; results are LRU-cached. Nothing is bundled in the repo.
+ * Data is indexed into monthly zstd chunks, either ahead of time by `npm run readings:fetch`
+ * (scripts/readings/fetch.mjs, into SHUNSHI_READINGS_DIR) or, for a year that is missing there,
+ * on first request by ./fetch-year (into a writable cache dir — how Vercel serves it). A lookup
+ * decompresses one month (~60 MB, ~0.3 s) and scans for the chart key; results are LRU-cached.
+ * Nothing is bundled in the repo.
  *
  * Licence: dataset CC BY 4.0 (attribution required). 《天纪》 quotations embedded in the text
  * are CC BY-NC-SA 4.0 and NOT cleared for commercial use — see THIRD_PARTY_NOTICES.md.
@@ -20,6 +22,7 @@ const WINDOW_LOG = 27;
 
 export { READING_TOPICS, TOPIC_LABELS, type ReadingTopic } from './topics';
 import { READING_TOPICS, type ReadingTopic } from './topics';
+import { cacheDir, ensureYear, fetchEnabled } from './fetch-year';
 
 export const DATASET_ATTRIBUTION = {
   name: 'ziwei-doushu interpretation dataset v4.0',
@@ -38,8 +41,10 @@ export interface ReadingRecord {
 }
 
 export class ReadingsUnavailableError extends Error {
-  constructor(public readonly year: number, dir: string) {
-    super(`readings for ${year} not indexed in ${dir} — run: npm run readings:fetch -- --years ${year}`);
+  constructor(public readonly year: number, dir: string, reason?: string) {
+    super(reason
+      ? `readings for ${year} could not be downloaded (${reason}) — try again shortly`
+      : `readings for ${year} not indexed in ${dir} — run: npm run readings:fetch -- --years ${year}`);
     this.name = 'ReadingsUnavailableError';
   }
 }
@@ -77,12 +82,18 @@ export async function getReading(
   let full = cache.get(cacheKey);
   if (full === undefined) {
     const file = path.join(dir, String(date.year), `${String(date.month).padStart(2, '0')}.jsonl.zst`);
-    let buf: Buffer;
-    try {
-      buf = await readFile(file);
-    } catch {
-      throw new ReadingsUnavailableError(date.year, dir);
+    let buf = await readFile(file).catch(() => null);
+    if (!buf && dir === readingsDir() && fetchEnabled()) {
+      // Not pre-indexed: fetch this year into the writable cache (Vercel ships without data).
+      const cache = cacheDir();
+      try {
+        await ensureYear(date.year, cache);
+      } catch (e) {
+        throw new ReadingsUnavailableError(date.year, cache, e instanceof Error ? e.message : String(e));
+      }
+      buf = await readFile(path.join(cache, String(date.year), path.basename(file))).catch(() => null);
     }
+    if (!buf) throw new ReadingsUnavailableError(date.year, dir);
     const text = (await zstdDecompress(buf, { params: { [zlib.constants.ZSTD_d_windowLogMax]: WINDOW_LOG } })).toString('utf8');
     const needle = `{"k":"${key}"`;
     const at = text.indexOf(needle);
