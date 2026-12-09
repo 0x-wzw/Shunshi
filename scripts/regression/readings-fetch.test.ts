@@ -33,6 +33,7 @@ const files = new Map<string, Buffer>([
   ['year-1980.jsonl.zst', yearFile(1980, ALL)],
   ['year-1981.jsonl.zst', Buffer.from('tampered')],
   ['year-1982.jsonl.zst', yearFile(1982, [1, 2, 1])],
+  ['year-1983.jsonl.zst', yearFile(1983, ALL)],
 ]);
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 const manifest = {
@@ -40,13 +41,18 @@ const manifest = {
     { year: 1980, sha256: sha(files.get('year-1980.jsonl.zst')!), charts: 24 },
     { year: 1981, sha256: '0'.repeat(64), charts: 24 },
     { year: 1982, sha256: sha(files.get('year-1982.jsonl.zst')!), charts: 6 },
+    { year: 1983, sha256: sha(files.get('year-1983.jsonl.zst')!), charts: 24 },
   ],
 };
 
 const calls: string[] = [];
+let y1980DoneWhen1983Fetched: boolean | null = null;
 globalThis.fetch = (async (input: string | URL | Request) => {
   const url = String(input);
   calls.push(url.slice(url.lastIndexOf('/') + 1));
+  if (url.endsWith('year-1983.jsonl.zst')) {
+    y1980DoneWhen1983Fetched = existsSync(path.join(root, 'cache', 'v4', '1980', '.complete'));
+  }
   await new Promise((r) => setTimeout(r, 20));
   if (url.endsWith('/MANIFEST.json')) return new Response(JSON.stringify(manifest));
   const body = files.get(url.slice(url.lastIndexOf('/') + 1));
@@ -59,15 +65,19 @@ async function main() {
   const cache = path.join(root, 'cache', 'v4');
 
   // Miss → one download shared by concurrent lookups → indexed monthly → served.
-  const [a, b, c] = await Promise.all([
+  // A concurrent cold request for another year queues behind it (one index job per process).
+  const [a, b, c, d] = await Promise.all([
     getReading({ year: 1980, month: 3, day: 1 }, 5, 'male', ['career']),
     getReading({ year: 1980, month: 3, day: 2 }, 5, 'male', ['career']),
     getReading({ year: 1980, month: 12, day: 2 }, 5, 'male', ['career']),
+    getReading({ year: 1983, month: 4, day: 1 }, 5, 'male', ['career']),
   ]);
+  assert.equal(d?.topics.career, 'career:1983-04-01-5-male');
+  assert.equal(y1980DoneWhen1983Fetched, true, 'different years are indexed one at a time, not in parallel');
   assert.equal(a?.topics.career, 'career:1980-03-01-5-male');
   assert.equal(b?.topics.career, 'career:1980-03-02-5-male');
   assert.equal(c?.topics.career, 'career:1980-12-02-5-male');
-  assert.deepEqual(calls, ['MANIFEST.json', 'year-1980.jsonl.zst'], 'one manifest + one year download for 3 concurrent misses');
+  assert.deepEqual(calls, ['MANIFEST.json', 'year-1980.jsonl.zst', 'year-1983.jsonl.zst'], 'one manifest + one download per year for 4 concurrent misses');
   assert.equal(readdirSync(path.join(cache, '1980')).filter((f) => f.endsWith('.jsonl.zst')).length, 12, '12 monthly chunks');
   assert.ok(existsSync(path.join(cache, '1980', '.complete')), 'completion marker written');
 

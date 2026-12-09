@@ -124,6 +124,16 @@ async function fetchAndIndex(year: number, root: string, fetchImpl: Fetch): Prom
 
 const inflight = new Map<string, Promise<void>>();
 
+// One index job at a time per process: each peaks at ~450 MB, and one instance can serve
+// concurrent cold requests for different years (Vercel fluid compute). Same-year callers
+// already share a job via `inflight`; other years queue behind it.
+let indexQueue: Promise<unknown> = Promise.resolve();
+function serialized<T>(job: () => Promise<T>): Promise<T> {
+  const run = indexQueue.then(job, job);
+  indexQueue = run.catch(() => undefined);
+  return run;
+}
+
 /**
  * Ensure `year` is indexed under `root` (default: cacheDir()). Resolves once the monthly files
  * exist; rejects if the download, verification or indexing fails.
@@ -133,7 +143,10 @@ export async function ensureYear(year: number, root: string = cacheDir(), fetchI
   const key = `${root}|${year}`;
   let p = inflight.get(key);
   if (!p) {
-    p = fetchAndIndex(year, root, fetchImpl).finally(() => inflight.delete(key));
+    p = serialized(async () => {
+      // Another queued job may have produced this year while we waited.
+      if (!(await exists(path.join(root, String(year), DONE)))) await fetchAndIndex(year, root, fetchImpl);
+    }).finally(() => inflight.delete(key));
     inflight.set(key, p);
   }
   await p;

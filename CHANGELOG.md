@@ -17,7 +17,8 @@ To ship a release: bump `package.json`, add its section at the top, merge to `ma
 - **On-demand fetch.** A birth year missing from `data/readings` is now downloaded from the upstream release
   (~2 MB), checked against the release MANIFEST (SHA-256 and chart count), re-chunked into monthly files under a
   writable cache (`/tmp` on Vercel) and served. Costs ~9 s on the first request for a year per instance, ~0.1 s
-  after. Concurrent requests for one year share one download; a failed or tampered download leaves nothing behind
+  after. Concurrent requests for one year share one download, and cold requests for different years are indexed
+  one at a time per instance (each job peaks at ~450 MB); a failed or tampered download leaves nothing behind
   and answers 503 with a retry hint. `SHUNSHI_READINGS_FETCH=0` turns it off; `SHUNSHI_READINGS_CACHE_DIR` moves it.
 - Reading and timing routes allow 60 s (`maxDuration`) to cover the first fetch. Indexing uses a 16 MB zstd
   window (peak ~450 MB memory, down from ~1.25 GB with the CLI's 128 MB window).
