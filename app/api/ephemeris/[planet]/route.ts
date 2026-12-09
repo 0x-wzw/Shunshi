@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import {
     calculateHeliocentricPosition,
+    eclipticLongitude,
     calculateGeocentricPosition,
     PLANETARY_ASSOCIATIONS,
     longitudeToZodiac,
@@ -39,8 +40,9 @@ export async function GET(
         // Calculate positions
         const heliocentric = calculateHeliocentricPosition(p, date);
         const geocentric = calculateGeocentricPosition(p, date);
-        const zodiac = longitudeToZodiac(heliocentric.longitude);
-        const dignity = getPlanetaryDignity(p, heliocentric.longitude);
+        const apparent = eclipticLongitude(p, date);
+        const zodiac = longitudeToZodiac(apparent);
+        const dignity = getPlanetaryDignity(p, apparent);
         const retrograde = isRetrograde(p, date);
         
         // Get elemental associations
@@ -116,7 +118,7 @@ export async function POST(request: Request) {
         
         const results = requestedPlanets.map((p: string) => {
             const heliocentric = calculateHeliocentricPosition(p, date);
-            const zodiac = longitudeToZodiac(heliocentric.longitude);
+            const zodiac = longitudeToZodiac(eclipticLongitude(p, date));
             const retrograde = isRetrograde(p, date);
             
             return {

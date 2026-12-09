@@ -163,13 +163,14 @@ export function calculateHeliocentricPosition(
 ): HeliocentricCoords {
     const T = toJulianCenturies(date);
     const elements = PLANETARY_ELEMENTS[planet];
+    if (!elements) throw new Error(`No orbital elements for "${planet}" (Sun and Moon need eclipticLongitude)`);
     const rates = PLANETARY_RATES[planet];
 
     // Compute current orbital elements
     const a = elements.a + (rates?.a || 0) * T;
     const e = elements.e + (rates?.e || 0) * T;
     const i = elements.i + (rates?.i || 0) * T / 3600; // Convert arcsec to degrees
-    const L = mod360(elements.L + (rates?.L || 0) * T / 3600);
+    const L = mod360(elements.L + (rates?.L || 0) * T); // L rate is degrees/century; i, ω, Ω rates are arcsec/century
     const omega_bar = mod360(elements.omega + (rates?.omega || 0) * T / 3600);
     const node = mod360(elements.node + (rates?.node || 0) * T / 3600);
 
@@ -224,6 +225,23 @@ export function calculateHeliocentricPosition(
         latitude,
         radius: r
     };
+}
+
+/**
+ * Ecliptic longitude for any body used in element weighting: the Sun is geocentric (Earth's
+ * heliocentric longitude + 180°), the Moon uses Meeus' mean longitude plus its main periodic term,
+ * and planets are geocentric (as seen from Earth), which is what zodiac placement means.
+ */
+export function eclipticLongitude(body: string, date: Date): number {
+    if (body === 'sun') return mod360(calculateHeliocentricPosition('earth', date).longitude + 180);
+    if (body === 'moon') {
+        const T = toJulianCenturies(date);
+        const L = 218.3164477 + 481267.88123421 * T;      // mean longitude
+        const Mp = 134.9633964 + 477198.8675055 * T;      // mean anomaly
+        return mod360(L + 6.289 * Math.sin(Mp * Math.PI / 180));
+    }
+    const g = calculateGeocentricPosition(body, date);
+    return mod360(Math.atan2(g.y, g.x) * 180 / Math.PI);
 }
 
 /**

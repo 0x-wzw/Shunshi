@@ -15,7 +15,7 @@
  */
 
 import { dateToJulianDate, toJulianCenturies, mod360, toRadians, toDegrees } from './time';
-import { calculateHeliocentricPosition, calculateGeocentricPosition, isRetrograde } from './ephemeris';
+import { calculateHeliocentricPosition, calculateGeocentricPosition, eclipticLongitude, isRetrograde } from './ephemeris';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // ORBITAL RESONANCE ANALYSIS
@@ -130,37 +130,45 @@ export function calculateGreatConjunction(
     elementShift: 'same' | 'triangular' | 'mutation';
 }> {
     const results: ReturnType<typeof calculateGreatConjunction> = [];
-    let searchDate = new Date(startDate);
+    // The geocentric conjunction can fall up to ~400 days either side of the heliocentric one, so start
+    // the search that far back and drop any conjunction that is already past.
+    let searchDate = new Date(startDate.getTime() - 400 * 86_400_000);
     
     // Great conjunction approx every 19.85 years
     // Full cycle through zodiac: ~238 years (12 conjunctions)
     // Element shift every ~60 years
     
-    for (let i = 0; i < count; i++) {
-        // Search for conjunction (simplified)
-        let bestSeparation = 360;
-        let conjunctionDate = new Date(searchDate);
-        
-        for (let days = 0; days < 730; days++) {
-            const checkDate = new Date(searchDate);
-            checkDate.setDate(checkDate.getDate() + days);
-            
-            const pos1 = calculateHeliocentricPosition('jupiter', checkDate);
-            const pos2 = calculateHeliocentricPosition('saturn', checkDate);
-            
-            const separation = Math.abs(mod360(pos1.longitude - pos2.longitude));
-            const actualSep = separation > 180 ? 360 - separation : separation;
-            
-            if (actualSep < bestSeparation) {
-                bestSeparation = actualSep;
-                conjunctionDate = new Date(checkDate);
-            }
-            
-            if (actualSep < 1) break;
+    const DAY = 86_400_000;
+    const helioGap = (t: number) => mod360(calculateHeliocentricPosition('jupiter', new Date(t)).longitude
+        - calculateHeliocentricPosition('saturn', new Date(t)).longitude);
+    const geoSep = (t: number) => {
+        const d = mod360(eclipticLongitude('jupiter', new Date(t)) - eclipticLongitude('saturn', new Date(t)));
+        return d > 180 ? 360 - d : d;
+    };
+
+    for (let guard = 0; results.length < count && guard < count + 2; guard++) {
+        // Jupiter laps Saturn once per ~19.86 years: the heliocentric gap J−S grows steadily and wraps
+        // 360°→0° at the conjunction. Step 10 days to find the wrap, then bisect to the day.
+        let t = searchDate.getTime();
+        let prev = helioGap(t);
+        for (let k = 0; k < 800; k++) {
+            const next = helioGap(t + 10 * DAY);
+            if (prev > 300 && next < 60) break;
+            prev = next; t += 10 * DAY;
         }
-        
-        const jupiterPos = calculateHeliocentricPosition('jupiter', conjunctionDate);
-        const longitude = mod360(jupiterPos.longitude + 180); // Opposition point
+        let lo = t, hi = t + 10 * DAY;
+        while (hi - lo > DAY) { const mid = (lo + hi) / 2; if (helioGap(mid) > 180) lo = mid; else hi = mid; }
+
+        // The conjunction as seen from Earth (what the tradition dates) falls within months of the
+        // heliocentric one; take the closest geocentric approach in a ±400-day window.
+        let best = hi, bestSep = Infinity;
+        for (let d = -400; d <= 400; d++) {
+            const sep = geoSep(hi + d * DAY);
+            if (sep < bestSep) { bestSep = sep; best = hi + d * DAY; }
+        }
+        const conjunctionDate = new Date(best);
+        if (best < startDate.getTime()) { searchDate = new Date(hi + 10 * 365 * DAY); continue; }
+        const longitude = eclipticLongitude('jupiter', conjunctionDate);
         const signIndex = Math.floor(longitude / 30);
         const signs = ['aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo',
                        'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces'];
@@ -201,9 +209,8 @@ export function calculateGreatConjunction(
             elementShift
         });
         
-        // Advance search date
-        searchDate = new Date(conjunctionDate);
-        searchDate.setFullYear(searchDate.getFullYear() + 19);
+        // Resume well past this conjunction (the next is ~19.86 years later)
+        searchDate = new Date(hi + 10 * 365 * DAY);
     }
     
     return results;
@@ -440,8 +447,7 @@ export function calculateCosmicElementBalance(date: Date): Record<string, number
                      'jupiter', 'saturn', 'uranus', 'neptune'];
     
     for (const planet of planets) {
-        const pos = calculateHeliocentricPosition(planet, date);
-        const zodiac = mapZodiacPosition(pos.longitude);
+        const zodiac = mapZodiacPosition(eclipticLongitude(planet, date));
         
         // Weight by closeness to Earth for geocentric view
         let weight = 1;

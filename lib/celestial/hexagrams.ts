@@ -678,7 +678,7 @@ export function calculateTrajectory(
 export function jdnToHexagram(jdn: number): Hexagram {
     // 64 hexagrams mapped to cycle
     // Cycle length: 64 * 3 days = 192 days (roughly 6.4 months)
-    const cyclePosition = jdn % 64;
+    const cyclePosition = ((Math.floor(jdn) % 64) + 64) % 64;
     return HEXAGRAM_BY_NUMBER.get(cyclePosition + 1) || HEXAGRAMS[0];
 }
 
