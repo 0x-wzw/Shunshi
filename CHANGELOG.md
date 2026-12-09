@@ -9,6 +9,17 @@ to `main` and publishes any version here that has no tag yet:
 
 To ship a release: bump `package.json`, add its section at the top, merge to `main`.
 
+## v5.2.4 — Readable pattern names and a birthplace search on 合盘
+
+- **English 格局 tags read as names, not calques.** Every Zi Wei pattern now shows its pinyin name and a short
+  meaning (杀破狼 → "Sha Po Lang · bold change-maker, volatile path"; 空劫夹命 → "Kong Jie Jia Ming · losses,
+  unconventional path") instead of word-for-word translations. Hovering a tag shows the Chinese. Templated patterns
+  follow suit ("Tian Ji Hua Lu · Prosperity in the Life palace"). The 紫微 page's 格局 card adds the same gloss.
+- **合盘 birthplace is a searchable picker.** It no longer takes an internal id (`my-kuala-lumpur`); both partners pick
+  a city by English or Chinese name, as on 紫微. A shared `BirthplacePicker` now backs both pages, and a stored id
+  resolves back to its city name.
+- Regression: pattern tags must be "Pinyin · gloss"; birthplace search matches an exact id.
+
 ## v5.2.3 — Zi Wei readings for every year on Vercel
 
 - **Fixed: `/ziwei` written readings failed on the live site** ("readings for 1980 not indexed in

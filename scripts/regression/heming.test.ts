@@ -3,6 +3,7 @@
  * structurally satisfies it (found by scanning real charts, not hand-built fixtures).
  */
 import assert from 'node:assert/strict';
+import { searchBirthplaces } from '../../lib/geo/cities';
 import { generateChart } from '../../lib/ziwei/algorithm';
 import { analyzeHeming } from '../../lib/ziwei/heming';
 import type { ZiweiChart } from '../../lib/ziwei/types';
@@ -58,3 +59,9 @@ assert.equal(b.a.fuqiKnowledge, undefined);
 assert.ok(m.ratingMeaning.length > 0 && b.ratingMeaning.startsWith(`${b.rating}/5`));
 
 console.log('heming regression passed');
+
+// Birthplace picker resolves a stored id back to its name (exact-id lookup).
+{
+  const hit = searchBirthplaces('sg-singapore');
+  assert.ok(hit.some((b) => b.id === 'sg-singapore'), 'searchBirthplaces should match an exact id');
+}
