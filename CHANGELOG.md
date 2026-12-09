@@ -26,6 +26,10 @@ numbers wrong. All other pages were clean.
   `/api/astronomy/conjunctions`): their handlers were parked as `PATCH` on other routes. Each is now a real `GET`.
 - **Great conjunctions** reported today's date; they now land on the documented dates and signs
   (2000-05-28 Taurus, 2020-12-21 Aquarius, 2040-10-31 Libra).
+- **Element eras** on the Great Conjunctions tab were hard-coded and wrong (a "Fire trigon 2020–2040" changing
+  element every 20 years, "60-year cycle"). They now show the conventional great mutations: Earth 1802–2020,
+  Air 2020–~2159 (active, worked out from today's date), then Water and Fire; the fake element bands behind the
+  timeline are gone.
 - New regression suite `celestial.test.ts` pins all of the above (32 suites).
 - **Next.js 16.2.9 → 16.5.0**: fixes the intermittent `next/font/google queries have exactly one entry` build
   failure (vercel/next.js#99114), which hit CI twice when Google Fonts returned extensionless font URLs.

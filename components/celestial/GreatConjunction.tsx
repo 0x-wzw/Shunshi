@@ -62,9 +62,8 @@ export function GreatConjunctionCycle() {
         );
     }
 
-    // Determine current element cycle
-    const elements = conjunctions.map(c => getElementFromSign(c.sign));
-    
+    const year = new Date().getFullYear();
+
     return (
         <div className="space-y-6">
             {/* Header */}
@@ -73,23 +72,13 @@ export function GreatConjunctionCycle() {
                     Great Conjunction Cycle
                 </h2>
                 <p className="text-sm text-slate-500 max-w-lg mx-auto">
-                    Jupiter and Saturn align every ~20 years. Over 240 years, they trace
-                    through all four elements—marking epochs of civilization.
+                    Jupiter and Saturn align every ~20 years. Successive conjunctions stay in one
+                    element for ~200 years before mutating to the next; the full round takes ~800 years.
                 </p>
             </div>
 
             {/* Timeline Visualization */}
             <div className="relative h-32 bg-slate-50 rounded-2xl overflow-hidden">
-                {/* Element bands */}
-                <div className="absolute inset-0 flex">
-                    {['fire', 'earth', 'air', 'water', 'fire'].map((element, i) => (
-                        <div
-                            key={i}
-                            className={`flex-1 ${ELEMENT_COLORS[element]} opacity-10`}
-                        />
-                    ))}
-                </div>
-                
                 {/* Conjunction points */}
                 <div className="absolute inset-0 flex items-center px-8">
                     {conjunctions.map((conj, idx) => {
@@ -134,7 +123,7 @@ export function GreatConjunctionCycle() {
                             {element.charAt(0).toUpperCase()}
                         </div>
                         <p className="text-xs font-medium text-slate-600 capitalize">{element}</p>
-                        <p className="text-[10px] text-slate-400">60-year cycle</p>
+                        <p className="text-[10px] text-slate-400 capitalize">{signs.join(' · ')}</p>
                     </div>
                 ))}
             </div>
@@ -142,20 +131,16 @@ export function GreatConjunctionCycle() {
             {/* Historical Context */}
             <div className="mt-8 bg-slate-100 rounded-2xl p-6">
                 <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider mb-4">
-                    Current Element Cycle
+                    Element Eras (Great Mutations)
                 </h3>
                 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    {[
-                        { name: 'Fire', years: '2020-2040', status: 'current' },
-                        { name: 'Earth', years: '2040-2060', status: 'future' },
-                        { name: 'Air', years: '2060-2080', status: 'future' },
-                        { name: 'Water', years: '2080-2100', status: 'future' },
-                    ].map((cycle) => (
+                    {ERAS.map((era) => ({ ...era, status: year < era.from ? 'future' : year >= era.to ? 'past' : 'current' }))
+                    .map((cycle) => (
                         <div 
                             key={cycle.name}
                             className={`
-                                p-4 rounded-xl
+                                p-4 rounded-xl ${cycle.status === 'past' ? 'opacity-60' : ''}
                                 ${cycle.status === 'current' 
                                     ? 'bg-white border-2 border-amber-400' 
                                     : 'bg-slate-50'
@@ -163,9 +148,9 @@ export function GreatConjunctionCycle() {
                             `}
                         >
                             <p className="text-xs font-bold text-slate-400 uppercase mb-1">
-                                {cycle.name} Trigon
+                                {cycle.name} era
                             </p>
-                            <p className="text-lg font-black text-slate-900">{cycle.years}</p>
+                            <p className="text-lg font-black text-slate-900">{cycle.label}</p>
                             {cycle.status === 'current' && (
                                 <span className="inline-block mt-2 text-[10px] bg-amber-400 text-amber-900 px-2 py-1 rounded-full font-bold">
                                     ACTIVE
@@ -178,6 +163,18 @@ export function GreatConjunctionCycle() {
         </div>
     );
 }
+
+/**
+ * Great mutations (conventional dating): the conjunctions moved into Earth signs from 1802
+ * (1980/81 in Libra was an Air precursor), into Air for good with Aquarius 2020-12-21, and
+ * reach Water with Scorpio 2159. Approximate boundaries.
+ */
+const ERAS = [
+    { name: 'Earth', from: 1802, to: 2020, label: '1802 – 2020' },
+    { name: 'Air', from: 2020, to: 2159, label: '2020 – ~2159' },
+    { name: 'Water', from: 2159, to: 2378, label: '~2159 – ~2378' },
+    { name: 'Fire', from: 2378, to: 2577, label: '~2378 – ~2577' },
+];
 
 function getElementFromSign(sign: string): string {
     for (const [element, signs] of Object.entries(TRIGON_SIGNS)) {
