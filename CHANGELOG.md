@@ -9,6 +9,31 @@ to `main` and publishes any version here that has no tag yet:
 
 To ship a release: bump `package.json`, add its section at the top, merge to `main`.
 
+## v5.2.2 — Celestial (天象) fixes, found debugging the live site
+
+A sweep of shunshi.vercel.app in a real browser (both languages, 390px) found the 天象 page broken and its
+numbers wrong. All other pages were clean.
+
+- **Snapshot crashed on every request** (`/api/celestial` → 500): the element balance asked the planetary
+  table for the Sun and Moon, which are not in it. New `eclipticLongitude()` gives the Sun (geocentric), Moon
+  (Meeus mean longitude + main term) and planets.
+- **Planets were frozen at their year-2000 positions**: the mean-longitude rate (degrees/century) was divided
+  by 3600 as if it were arcseconds. The Sun on 7 Dec 2026 now reads 254.5° instead of 283°.
+- **Zodiac signs used heliocentric longitudes**; they now use the view from Earth (Mercury was 34° off).
+- **Day pillar ran one day behind** (JD starts at noon); 2000-01-07 is 甲子 again. **Daily hexagram was always
+  #1** (fractional day index missed the lookup); it now cycles through all 64.
+- **Three endpoints the page calls did not exist** (`/api/celestial/snapshot`, `/api/hexagrams/temporal`,
+  `/api/astronomy/conjunctions`): their handlers were parked as `PATCH` on other routes. Each is now a real `GET`.
+- **Great conjunctions** reported today's date; they now land on the documented dates and signs
+  (2000-05-28 Taurus, 2020-12-21 Aquarius, 2040-10-31 Libra).
+- **Element eras** on the Great Conjunctions tab were hard-coded and wrong (a "Fire trigon 2020–2040" changing
+  element every 20 years, "60-year cycle"). They now show the conventional great mutations: Earth 1802–2020,
+  Air 2020–~2159 (active, worked out from today's date), then Water and Fire; the fake element bands behind the
+  timeline are gone.
+- New regression suite `celestial.test.ts` pins all of the above (32 suites).
+- **Next.js 16.2.9 → 16.5.0**: fixes the intermittent `next/font/google queries have exactly one entry` build
+  failure (vercel/next.js#99114), which hit CI twice when Google Fonts returned extensionless font URLs.
+
 ## v5.2.1 — Privacy hardening
 
 - **No question text left on the device.** The 24h re-ask seal now stores a one-way hash of the question,
