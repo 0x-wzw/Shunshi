@@ -16,6 +16,7 @@ import { chartFromClock } from '../../lib/ziwei/index';
 const root = mkdtempSync(path.join(tmpdir(), 'shunshi-readings-'));
 const dir = path.join(root, 'v4');
 process.env.SHUNSHI_READINGS_DIR = root;
+process.env.SHUNSHI_READINGS_FETCH = '0'; // hermetic: on-demand fetch is covered by readings-fetch.test.ts
 
 function row(key: string, ms: string | null) {
   const [y, m, d, h, g] = key.split('-');
