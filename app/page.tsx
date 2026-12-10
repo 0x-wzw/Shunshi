@@ -473,7 +473,7 @@ export default function ShunshiApp() {
                                         )}
                                         <div className="mt-2 flex flex-wrap gap-1.5">
                                             {reading.ziwei.patterns.map((p) => (
-                                                <span key={p} className="bg-[var(--mist-deep)] px-2 py-0.5 text-[11px] text-[var(--navy)]" style={{ borderRadius: 10 }}>{isEn ? patternEn(p) : p}</span>
+                                                <span key={p} title={isEn ? p : undefined} className="bg-[var(--mist-deep)] px-2 py-0.5 text-[11px] text-[var(--navy)]" style={{ borderRadius: 10 }}>{isEn ? patternEn(p) : p}</span>
                                             ))}
                                         </div>
                                         <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">{isEn ? reading.ziwei.emphasisEn : reading.ziwei.emphasis}</p>

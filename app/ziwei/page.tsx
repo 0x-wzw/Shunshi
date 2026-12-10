@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { Palace, ZiweiChart } from "@/lib/ziwei/types";
 import type { ZiweiCalibration } from "@/lib/ziwei/calibration";
 import type { Pattern } from "@/lib/ziwei/patterns";
-import type { Birthplace } from "@/lib/geo/cities";
+import { patternEn } from "@/lib/i18n/terms-en";
+import BirthplacePicker from "@/components/BirthplacePicker";
 import { READING_TOPICS, TOPIC_LABELS, type ReadingTopic } from "@/lib/readings/topics";
 
 const STEMS = "甲乙丙丁戊己庚辛壬癸";
@@ -35,19 +36,10 @@ export default function ZiweiPage() {
     const [topic, setTopic] = useState<ReadingTopic>("career");
     const [reading, setReading] = useState<{ status: string; markdown?: string; hint?: string; warnings?: string[]; attribution?: { license: string; caveat: string; source: string } } | null>(null);
     const [readingLoading, setReadingLoading] = useState(false);
-    const [places, setPlaces] = useState<Birthplace[]>([]);
-    const [q, setQ] = useState("");
     const [data, setData] = useState<ApiData | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
 
-    useEffect(() => {
-        const t = setTimeout(() => {
-            fetch(`/api/birthplaces?q=${encodeURIComponent(q)}`)
-                .then((r) => r.json()).then((j) => setPlaces(j.data ?? [])).catch(() => setPlaces([]));
-        }, 150);
-        return () => clearTimeout(t);
-    }, [q]);
 
     function birthBody() {
         const [year, month, day] = form.date.split("-").map(Number);
@@ -124,14 +116,7 @@ export default function ZiweiPage() {
                     </select>
                 </label>
                 <label className="text-xs lg:col-span-2">Birthplace
-                    <div className="flex gap-2">
-                        <input placeholder="Search…" className={`${input} w-1/3`} value={q} onChange={(e) => setQ(e.target.value)} />
-                        <select className={input} value={form.birthplace} onChange={(e) => setForm({ ...form, birthplace: e.target.value })}>
-                            <option value="">— none (no correction) —</option>
-                            {form.birthplace && !places.some((p) => p.id === form.birthplace) && <option value={form.birthplace}>{form.birthplace}</option>}
-                            {places.map((p) => <option key={p.id} value={p.id}>{p.name} {p.nameZh}{p.region ? ` · ${p.region}` : ""}</option>)}
-                        </select>
-                    </div>
+                    <BirthplacePicker inputClassName={input} value={form.birthplace} onChange={(id) => setForm({ ...form, birthplace: id })} />
                 </label>
                 <label className="text-xs">Late Zi 晚子时
                     <select className={input} value={form.lateZishi} onChange={(e) => setForm({ ...form, lateZishi: e.target.value })}>
@@ -241,7 +226,7 @@ export default function ZiweiPage() {
                                 {data.patterns.map((p) => (
                                     <li key={p.name}>
                                         <span className={`mr-1 inline-block h-2 w-2 rounded-full ${p.level === "excellent" ? "bg-emerald-500" : p.level === "good" ? "bg-[#C8A75B]" : p.level === "caution" ? "bg-rose-500" : "bg-slate-400"}`} />
-                                        <b>{p.name}</b> <span className="text-slate-500">{p.description}</span>
+                                        <b>{p.name}</b>{patternEn(p.name) !== p.name && <span className="ml-1 text-xs italic text-slate-400">{patternEn(p.name)}</span>} <span className="text-slate-500">{p.description}</span>
                                     </li>
                                 ))}
                             </ul>

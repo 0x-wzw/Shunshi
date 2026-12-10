@@ -95,7 +95,7 @@ export function searchBirthplaces(query: string, limit = 20): Birthplace[] {
   if (!q) return BIRTHPLACES.slice(0, limit);
   const out: Birthplace[] = [];
   for (const b of [...BIRTHPLACES, ...CHINA_BIRTHPLACES]) {
-    if (b.name.toLowerCase().includes(q) || b.nameZh.includes(query.trim())) out.push(b);
+    if (b.id === q || b.name.toLowerCase().includes(q) || b.nameZh.includes(query.trim())) out.push(b);
     if (out.length >= limit) break;
   }
   return out;

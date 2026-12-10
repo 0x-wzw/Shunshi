@@ -38,6 +38,9 @@ for (const f of ['patterns.ts', 'patterns-dinggui.ts', 'patterns-dingfu.ts', 'pa
 }
 assert.ok(names.size > 70, `expected the full pattern catalogue, got ${names.size}`);
 for (const n of names) if (HAN.test(n)) english(`pattern ${n}`, patternEn(n));
+// Pattern tags lead with the pinyin name, then a short meaning ("Sha Po Lang · …"), not a word-for-word calque.
+for (const n of names) if (HAN.test(n)) assert.match(patternEn(n), /^[A-Z][a-z]+( [A-Z][a-z]+)* · [a-z]/, `pattern ${n} not "Pinyin · gloss": ${patternEn(n)}`);
+assert.equal(patternEn('天机化禄入命'), 'Tian Ji Hua Lu · Prosperity in the Life palace');
 english('templated pattern', patternEn('天机化禄入命'));
 english('templated pattern', patternEn('巨门化忌入迁'));
 english('star label', starLabelEn('紫微得化科'));

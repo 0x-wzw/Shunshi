@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { HemingResult } from "@/lib/ziwei/heming";
+import BirthplacePicker from "@/components/BirthplacePicker";
 
 interface Person { date: string; time: string; gender: "male" | "female"; birthplace: string }
 
@@ -50,7 +51,9 @@ export default function HemingPage() {
                     <option value="male">Male 男</option><option value="female">Female 女</option>
                 </select>
             </label>
-            <label>Birthplace id<input className={input} value={p.birthplace} onChange={(e) => set({ ...p, birthplace: e.target.value })} placeholder="my-kuala-lumpur" /></label>
+            <label className="sm:col-span-2">Birthplace
+                <BirthplacePicker inputClassName={input} value={p.birthplace} onChange={(id) => set({ ...p, birthplace: id })} />
+            </label>
         </fieldset>
     );
 
