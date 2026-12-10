@@ -19,6 +19,7 @@ To ship a release: bump `package.json`, add its section at the top, merge to `ma
   a city by English or Chinese name, as on 紫微. A shared `BirthplacePicker` now backs both pages, and a stored id
   resolves back to its city name.
 - Regression: pattern tags must be "Pinyin · gloss"; birthplace search matches an exact id.
+- README: Next.js 16 badge, 合盘 birthplace search, English pattern tags, links to release notes.
 
 ## v5.2.3 — Zi Wei readings for every year on Vercel
 
