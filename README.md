@@ -5,6 +5,8 @@
 A divination web app that reads your **时辰八字**, **紫微斗数** and the **周易 64卦** field together, then asks
 the **打圣杯** question — so the *action* you are weighing and the *timing* of the moment sit on one table.
 
+**▶ Live app: [shunshi.vercel.app](https://shunshi.vercel.app)** · [紫微](https://shunshi.vercel.app/ziwei) · [合盘](https://shunshi.vercel.app/heming) · [八字](https://shunshi.vercel.app/bazi) · [罗盘](https://shunshi.vercel.app/luopan) · [古籍](https://shunshi.vercel.app/library) · [天象](https://shunshi.vercel.app/celestial)
+
 [![CI](https://github.com/0x-wzw/Shunshi/actions/workflows/ci.yml/badge.svg)](https://github.com/0x-wzw/Shunshi/actions/workflows/ci.yml)
 ![Next.js](https://img.shields.io/badge/Next.js_16-000000?style=for-the-badge&logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript_5-3178c6?style=for-the-badge&logo=typescript)
