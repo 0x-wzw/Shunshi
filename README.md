@@ -16,7 +16,7 @@ the **打圣杯** question — so the *action* you are weighing and the *timing*
 
 ---
 
-## The App (`/`) — 问 → 命 → 卦 → 杯 → 断
+## The App (`/`) — 问 → 命 → 卦 → 杯 → 断 → 因 → 合
 
 | Step | What happens | Engine |
 |---|---|---|
@@ -25,8 +25,8 @@ the **打圣杯** question — so the *action* you are weighing and the *timing*
 | **三 卦** | The 先天 **8×8 方阵** of all 64 hexagrams with 本命卦, 当下卦 (梅花易数 年月日时起卦 for the moment of asking), 本卦 and 变卦 marked; click any cell for 卦辞 and 倪师 notes. **摇卦**: three coins × six lines (背 3 · 字 2), giving 本卦/变卦/互/错/综 and 梅花 体用 | `lib/iching` |
 | **四 杯** | **打圣杯**: up to three throws of the moon blocks, stopping at the first that is not 圣杯. 三圣杯 = the action is endorsed · 笑杯 = unclear · 阴杯 = declined | `lib/divination/shengbei.ts` |
 | **五 断** | **Action × Timing** matrix → 顺势而为 / 稳中求进 / 待时而动 / 审时度势 / 另辟蹊径 / 静观其变, with every timing component shown and the best windows in the next 30 days | `lib/divination/verdict.ts` |
-
 | **六 因** | **一命二运三风水，四积阴德五读书** — the five factors of fortune, each scored with its sources shown and tagged by how much is yours to change (先天所定 → 全在自己). Canonical citation: the 俗语 as quoted in 清·文康《儿女英雄传》第三十八回; the extended folk version runs 六名，**七相**，八敬神，九交贵人，十养生 (相 ranks seventh there). The app scores 相 as its second row (倪师五形论), while 运 itself is scored separately by the 时势 layer (当下卦 体用 + 紫微 流年四化) | `lib/divination/five.ts` |
+| **七 合** | **综合解读** (optional): one button sends the question and the completed reading to Claude, which reads all six stages against the original question — where they agree, where they pull apart — and streams a recommendation with concrete steps dated to your favourable windows. The verdict cell binds the direction; the model explains it, never overturns it | `lib/divination/interpret.ts`, `POST /api/divination/interpret` |
 
 **The five factors (六 因)**
 
@@ -37,6 +37,15 @@ the **打圣杯** question — so the *action* you are weighing and the *timing*
 | 三 | 风水 | **Live 罗盘 from the phone compass** (iOS `webkitCompassHeading` after a tap-to-allow; Android `deviceorientationabsolute`; manual dial on desktop). Record the door/desk facing → 坐向, 二十四山, 宅命相配 (东四宅/西四宅 vs 东四命/西四命), and which 八宅 star you face; the dial colours your four 吉方 gold | 可以调整 |
 | 四 | 积阴德 | 功过格 checklist in the spirit of 《了凡四训》 — kept only in the browser | 全在自己 |
 | 五 | 读书 | 文昌 / 文曲 / 生年化科 placement in 命宫's 三方四正, 八字 印星, plus weekly study hours | 全在自己 |
+
+**Integrated interpretation (七 合).** The server recomputes the reading, the coin cast, the cup outcome and the
+verdict from the raw inputs (the browser's word is not taken for them), then sends Claude the question and the
+*derived* chart only — pillars, palaces, hexagrams, cups, scores and window dates. Birth date, clock time, true-solar
+birth time, birthplace and the location pin are never in the prompt (a regression test checks this), and nothing —
+question, chart or output — is logged. Off unless `ANTHROPIC_API_KEY` is set; then the panel shows a note instead.
+Default model `claude-opus-5-5` at high effort (override with `SHUNSHI_INTERPRET_MODEL`), with Anthropic's
+server-side refusal fallback on, prompt-cached system prompt, and a best-effort limit of 6 interpretations per
+client per hour per instance (`SHUNSHI_INTERPRET_HOURLY_LIMIT`).
 
 **Location pin.** Optional in step 一: the phone's GPS longitude converts the *asking* moment to local true solar
 time, so the 当下卦's 时辰 is read the same way as the birth moment (e.g. 13:30 by the clock in KL is ≈ 12:32 true
@@ -68,6 +77,8 @@ change-maker, volatile path*); hover a tag for the Chinese. Release notes: [CHAN
    pins functions to Singapore, `sin1`). Every push to `main` then deploys to production; PRs get previews.
 2. **Settings → Environment Variables** (Production): `SHUNSHI_VISITOR_SECRET` (`openssl rand -hex 32`) and, for the
    inquiry log, `SHUNSHI_SHEETS_ID`, `SHUNSHI_SHEETS_CLIENT_EMAIL`, `SHUNSHI_SHEETS_PRIVATE_KEY` (see `.env.example`).
+   For 七 综合解读, add `ANTHROPIC_API_KEY` (and optionally `SHUNSHI_INTERPRET_MODEL`); without it that step is
+   simply shown as off.
    Vercel sets `X-Forwarded-For`, so the per-IP reset works without extra config.
 3. On Vercel the main app (`/`, `/luopan`, `/ziwei` charts, `/heming`, `/bazi`) is pure TypeScript and runs as is.
    `/api/shunshi` (legacy) needs Python 3 and is unavailable there; use the Dockerfile for a host that has it.
@@ -398,6 +409,7 @@ hcalc.from_leibniz(42)                        # → hexagram with binary 101010
 | `POST` | `/api/ziwei` | Full Zi Wei chart, 格局, calibration, time audit trail |
 | `GET` | `/api/birthplaces?q=` | Birthplace search by English or Chinese name, or exact id (longitude + IANA zone) |
 | `POST` | `/api/divination` | 八卦占卜 reading: 八字, 紫微, 命卦, 本命卦, 当下卦, 时势 score + components, 30-day windows |
+| `GET` / `POST` | `/api/divination/interpret` | 七 综合解读: availability (`GET`); streamed integrated recommendation from the birth fields + `castValues`, `throws`, `factors`, `locale` (`POST`) |
 | `POST` | `/api/ziwei/reading` | Dataset readings for a chart (topics or `"auto"`) |
 | `POST` | `/api/ziwei/timing` | Rank candidate decision dates (择日) |
 | `POST` | `/api/heming` | Two-chart compatibility, `mode: business \| marriage` |

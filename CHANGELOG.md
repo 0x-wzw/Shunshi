@@ -9,6 +9,30 @@ to `main` and publishes any version here that has no tag yet:
 
 To ship a release: bump `package.json`, add its section at the top, merge to `main`.
 
+## v5.3.0 — 七 合: an integrated interpretation of the whole reading
+
+Live app: [shunshi.vercel.app](https://shunshi.vercel.app)
+
+- **New step 七 · 合 综合解读.** After the verdict, one button reads all six stages together against the original
+  question: 一问 the question, 二命 八字 / 紫微 / 命卦, 三卦 the moment hexagram and the coin cast, 四杯 the moon blocks,
+  五断 the Action × Timing verdict, 六因 the five factors. Claude streams back the decision restated, a bottom line,
+  what each stage contributes, 3–5 dated actions drawn from the favourable windows, and the signal that would change
+  the advice. The verdict cell binds the direction: a declined action is never recommended. English or 简体中文 to
+  match the interface. Appears in the step bar as 合 / Synthesis.
+- **Grounded and re-derived.** `POST /api/divination/interpret` recomputes the reading, cast, cup outcome and verdict
+  server-side from the birth fields, the six coin values and the throw sequence; the browser supplies only those
+  and the five-factor scores. `GET` reports whether the feature is on.
+- **Privacy.** The prompt carries the question and the derived chart only. Birth date, clock time, true-solar birth
+  time, birthplace and the location pin are never sent (regression-tested). Nothing is logged: no question, no
+  chart, no output. The panel says what is sent before you press the button.
+- **Model.** `claude-opus-5-5` at high effort by default, `SHUNSHI_INTERPRET_MODEL` to change it; Anthropic's
+  server-side refusal fallback is on; the static system prompt is prompt-cached. Off (with a note in the panel)
+  unless `ANTHROPIC_API_KEY` is set. Best-effort limit of 6 per client per hour per instance
+  (`SHUNSHI_INTERPRET_HOURLY_LIMIT`); 300 s `maxDuration` for the stream.
+- Regression suite `interpret`: input validation, server-side re-derivation, all six stages present, no birth
+  details or location in the prompt.
+- README: step 七, the endpoint, env vars; fixed the app table that a blank line split in two.
+
 ## v5.2.4 — Readable pattern names and a birthplace search on 合盘
 
 - **English 格局 tags read as names, not calques.** Every Zi Wei pattern now shows its pinyin name and a short
