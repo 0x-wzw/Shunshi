@@ -9,6 +9,31 @@ to `main` and publishes any version here that has no tag yet:
 
 To ship a release: bump `package.json`, add its section at the top, merge to `main`.
 
+## v5.4.0 — 七 合 on any OpenAI-protocol or custom LLM
+
+Live app: [shunshi.vercel.app](https://shunshi.vercel.app)
+
+- **Bring your own model.** *Use my own API key / model* now offers *OpenAI-compatible / custom LLM* next to
+  Anthropic. Presets: OpenAI, Azure OpenAI, DeepSeek, Qwen (DashScope), Kimi, GLM, Gemini (OpenAI endpoint), xAI,
+  Mistral, Groq, OpenRouter, Together — or any custom HTTPS base URL (vLLM, LM Studio behind a tunnel, a corporate
+  gateway…).
+- **Both OpenAI API protocols.** Chat Completions (`/chat/completions`) and Responses (`/responses`), streamed;
+  a server that ignores `stream` and answers with JSON also works. Auth by `Authorization: Bearer`, Azure-style
+  `api-key`, or none. The endpoint path is appended to the base URL and any query (e.g. `?api-version=`) kept.
+  Reasoning text (`reasoning_content`) is not shown; `length` and `content_filter` finishes are reported.
+- **SSRF guard.** The server only calls HTTPS endpoints with no credentials in the URL, follows no redirects, and
+  checks every address the hostname resolves to *at connect time* (rebinding-safe) against private, loopback,
+  link-local, CGNAT, multicast, metadata and IPv6 local / mapped / NAT64 / 6to4 ranges. `localhost`, `.local`,
+  `.internal` and single-label hosts are refused up front. `SHUNSHI_LLM_ALLOW_PRIVATE=1` lifts it for local
+  development only.
+- The key is forwarded to the chosen endpoint for that call only and never logged; the deployment key and
+  subscription passes are never used for a custom endpoint. Settings stay in the browser (tab session or
+  "remember on this device"). The panel badge and disclaimer name the provider in use; a 401/403, 404 or blocked
+  address reopens the settings with a specific message.
+- Regression suite `llm-openai`: address classes, header parsing and endpoint building, event parsing, and real
+  streaming against a local mock for both protocols, JSON fallback, truncation, error statuses and the
+  connect-time block.
+
 ## v5.3.0 — 七 合: an integrated interpretation of the whole reading
 
 Live app: [shunshi.vercel.app](https://shunshi.vercel.app)

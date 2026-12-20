@@ -5,6 +5,7 @@ import { divinationReading } from "@/lib/divination/reading";
 import { BirthInputError } from "@/lib/time/birth-moment";
 import { clientIp } from "@/lib/server/visitor";
 import { accessConfig, accessStatus, resolveAccess, verifyPass } from "@/lib/server/interpret-access";
+import { LlmError, parseOpenAiConfig, streamOpenAi } from "@/lib/server/llm-openai";
 import {
     INTERPRET_SYSTEM, InterpretInputError, buildInterpretPrompt, interpretContext, parseInterpretExtras,
 } from "@/lib/divination/interpret";
@@ -35,7 +36,9 @@ export function GET(req: NextRequest) {
  * POST /api/divination/interpret — 综合解读.
  * Body: the same birth fields and question as /api/divination, plus the browser-side results:
  *   castValues (six coin line values), throws (the 圣杯 sequence), factors [{key, score, headline}], locale.
- * Headers: `x-shunshi-anthropic-key` (the visitor's own key) or `x-shunshi-pass` (subscription).
+ * Headers, one of: `x-shunshi-anthropic-key` (own Anthropic key); `x-shunshi-llm-base`, `-model`, `-protocol`
+ * (chat | responses), `-auth` (bearer | api-key | none), `-key` (any OpenAI-protocol endpoint); or
+ * `x-shunshi-pass` (subscription).
  * The reading, cast, cup outcome and verdict are recomputed here. Streams the interpretation as
  * plain text. Nothing is logged: no question, no birth data, no model output.
  */
@@ -57,8 +60,13 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, error: known ? (error as Error).message : "Invalid request" }, { status: 400 });
     }
 
-    // Own key or subscription pass; the key is used for this call only and never logged.
+    // Own LLM endpoint, own Anthropic key or subscription pass; keys are used for this call only, never logged.
+    const llm = parseOpenAiConfig(req.headers);
+    if (llm && "error" in llm) {
+        return NextResponse.json({ success: false, code: llm.error, error: accessMessage(llm.error, locale) }, { status: 400 });
+    }
     const access = resolveAccess({
+        ownLlm: Boolean(llm),
         ownKey: req.headers.get("x-shunshi-anthropic-key"),
         pass: req.headers.get("x-shunshi-pass"),
         client: clientIp(req.headers),
@@ -67,8 +75,26 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, code: access.code, error: accessMessage(access.code, locale) }, { status: access.status });
     }
 
-    const client = new Anthropic({ apiKey: access.apiKey });
     const encoder = new TextEncoder();
+    if (llm) {
+        const cfg = llm;
+        return new Response(new ReadableStream<Uint8Array>({
+            async start(controller) {
+                const write = (s: string) => controller.enqueue(encoder.encode(s));
+                try {
+                    const end = await streamOpenAi(cfg, INTERPRET_SYSTEM, prompt, write, { signal: req.signal });
+                    if (end !== "end") write(`${ERROR_MARK}${end}`);
+                } catch (error) {
+                    const code = error instanceof LlmError ? `llm-${error.code}` : (error as Error)?.name === "AbortError" ? "aborted" : "llm-failed";
+                    if (code !== "aborted") console.error("Interpret own-LLM error:", code, error instanceof LlmError ? error.message : "");
+                    write(`${ERROR_MARK}${code}`);
+                } finally {
+                    controller.close();
+                }
+            },
+        }), { headers: STREAM_HEADERS });
+    }
+    const client = new Anthropic({ apiKey: access.apiKey });
     const stream = new ReadableStream<Uint8Array>({
         async start(controller) {
             const write = (s: string) => controller.enqueue(encoder.encode(s));
@@ -101,10 +127,10 @@ export async function POST(req: NextRequest) {
             }
         },
     });
-    return new Response(stream, {
-        headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
-    });
+    return new Response(stream, { headers: STREAM_HEADERS });
 }
+
+const STREAM_HEADERS = { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 
 const MESSAGES: Record<string, { zh: string; en: string }> = {
     "badkey": { zh: "API 密钥格式不对（应以 sk-ant- 开头）。", en: "That does not look like an Anthropic API key (it should start with sk-ant-)." },
@@ -117,6 +143,11 @@ const MESSAGES: Record<string, { zh: string; en: string }> = {
     "pass-malformed": { zh: "订阅码无效。", en: "That pass code is not valid." },
     "pass-disabled": { zh: "本站未开放订阅。", en: "Subscriptions are not offered on this deployment." },
     "nohouse": { zh: "本站未开放订阅。", en: "Subscriptions are not offered on this deployment." },
+    "llm-url": { zh: "接口地址无效：须为 https:// 开头的完整地址。", en: "Invalid endpoint: use a full https:// base URL." },
+    "llm-blocked": { zh: "不允许访问内网或本机地址。", en: "Private, local and internal addresses are not allowed." },
+    "llm-model": { zh: "请填写模型名称。", en: "Enter the model name." },
+    "llm-key": { zh: "请填写 API 密钥（或将认证方式设为「无」）。", en: "Enter the API key (or set authentication to none)." },
+    "llm-protocol": { zh: "接口协议无效。", en: "Unknown API protocol." },
     "needs-access": { zh: "请输入自己的 Anthropic API 密钥，或订阅后使用本站密钥。", en: "Add your own Anthropic API key, or subscribe to use ours." },
 };
 function accessMessage(code: string, locale: "zh" | "en") {
