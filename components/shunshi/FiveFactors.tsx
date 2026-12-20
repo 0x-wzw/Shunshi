@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Element } from "@/lib/iching";
 import type { DivinationReading } from "@/lib/divination/reading";
+import type { FactorSummary } from "@/lib/divination/interpret";
 import { useLocale } from "@/components/LocaleProvider";
 import { ELEMENT_EN } from "@/lib/i18n/terms-en";
 import {
@@ -33,7 +34,7 @@ function useLedger() {
     return { checked, toggle };
 }
 
-export function FiveFactors({ reading }: { reading: DivinationReading }) {
+export function FiveFactors({ reading, onFactors }: { reading: DivinationReading; onFactors?: (f: FactorSummary[]) => void }) {
     const [face, setFace] = useState<Element | undefined>();
     const [hand, setHand] = useState<Element | undefined>();
     const [facing, setFacing] = useState<number | null>(null);
@@ -52,6 +53,12 @@ export function FiveFactors({ reading }: { reading: DivinationReading }) {
         dushuFactor({ ...reading.five.dushu, hoursPerWeek: hours }, lang),
     ], [reading, b, face, hand, facing, checked, hours, lang]);
     const profile = fiveProfile(factors);
+    // Report the scores for 七 · 综合解读 (Chinese headlines: the model writes in either language).
+    const summary = useMemo(() => [
+        mingFactor(reading.five.ming), xiangFactor(b.dayMasterElement, b.strength, face, hand),
+        fengshuiFactor(reading.kua, facing), yindeFactor(checked), dushuFactor({ ...reading.five.dushu, hoursPerWeek: hours }),
+    ].map((f) => ({ key: f.key, score: f.score, headline: f.headline })), [reading, b, face, hand, facing, checked, hours]);
+    useEffect(() => { onFactors?.(summary); }, [summary, onFactors]);
     const [ming, xiang, fengshui, yinde, dushu] = factors;
 
     return (

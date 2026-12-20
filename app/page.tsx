@@ -9,6 +9,8 @@ import type { Birthplace } from "@/lib/geo/cities";
 import { Grid64, HexLines, GOLD, NAVY } from "@/components/shunshi/Hexagram";
 import { CoinToss, CupRitual } from "@/components/shunshi/Ritual";
 import { FiveFactors } from "@/components/shunshi/FiveFactors";
+import { Interpretation } from "@/components/shunshi/Interpretation";
+import type { FactorSummary } from "@/lib/divination/interpret";
 import { LocationPin, type Pin } from "@/components/shunshi/Luopan";
 import { useLocale } from "@/components/LocaleProvider";
 import { HEXAGRAMS_EN } from "@/lib/i18n/hexagrams-en";
@@ -23,16 +25,16 @@ const STEM_EL: Record<string, string> = { 甲: "木", 乙: "木", 丙: "火", �
 const BRANCH_EL: Record<string, string> = { 子: "水", 丑: "土", 寅: "木", 卯: "木", 辰: "土", 巳: "火", 午: "火", 未: "土", 申: "金", 酉: "金", 戌: "土", 亥: "水" };
 const BAND_LABEL: Record<TimingBand, string> = { favourable: "天时有利", neutral: "时势平平", unfavourable: "天时未至" };
 const BAND_EN: Record<TimingBand, string> = { favourable: "Timing favourable", neutral: "Timing neutral", unfavourable: "Timing not yet right" };
-const NUM_EN: Record<string, string> = { 一: "1", 二: "2", 三: "3", 四: "4", 五: "5", 六: "6" };
+const NUM_EN: Record<string, string> = { 一: "1", 二: "2", 三: "3", 四: "4", 五: "5", 六: "6", 七: "7" };
 const PILLAR_EN: Record<string, string> = { 年: "Year", 月: "Month", 日: "Day", 时: "Hour" };
 const GATE_EN = "“The first divination answers; asking again and again is disrespect”";
-const STEPS = ["问", "命", "卦", "杯", "断", "因"] as const;
+const STEPS = ["问", "命", "卦", "杯", "断", "因", "合"] as const;
 const VERDICT_EN: Record<string, string> = {
   act: 'Act now', steady: 'Proceed in steps', wait: 'Right move, wrong time',
   reframe: 'Reframe the question', hold: 'Hold and observe', alternative: 'Good timing, different action',
 };
 const STEP_EN: Record<(typeof STEPS)[number], string> = {
-  "问": "Ask", "命": "Chart", "卦": "Hexagram", "杯": "Cups", "断": "Verdict", "因": "Factors",
+  "问": "Ask", "命": "Chart", "卦": "Hexagram", "杯": "Cups", "断": "Verdict", "因": "Factors", "合": "Synthesis",
 };
 
 function localNow() {
@@ -97,12 +99,15 @@ export default function ShunshiApp() {
     const gateRecorded = useRef<DivinationReading | null>(null);
     const askRef = useRef<HTMLFormElement>(null);
     const intentToken = useRef<string | null>(null);
+    const readBody = useRef<Record<string, unknown> | null>(null);
+    const [factorSummary, setFactorSummary] = useState<FactorSummary[]>([]);
     const questionRef = useRef<HTMLTextAreaElement>(null);
     const chartsRef = useRef<HTMLDivElement>(null);
     const guaRef = useRef<HTMLElement>(null);
     const cupRef = useRef<HTMLElement>(null);
     const verdictRef = useRef<HTMLDivElement>(null);
     const factorsRef = useRef<HTMLElement>(null);
+    const synthesisRef = useRef<HTMLElement>(null);
 
     useEffect(() => { setForm((f) => (f.when ? f : { ...f, when: localNow() })); }, []);
     // Rewrite stored seals once so legacy plain-text question keys and expired seals are purged.
@@ -131,10 +136,12 @@ export default function ShunshiApp() {
         const ask = pin
             ? { askLongitude: Number(pin.longitude.toFixed(4)), askUtcOffsetMinutes: -new Date(form.when || Date.now()).getTimezoneOffset() }
             : {};
+        const body = { year, month, day, clockHour, clockMinute, gender: form.gender, birthplace: form.birthplace || undefined, question: form.question, targetDate, ...ask };
+        readBody.current = body;
         try {
             const r = await fetch("/api/divination", {
                 method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ year, month, day, clockHour, clockMinute, gender: form.gender, birthplace: form.birthplace || undefined, question: form.question, targetDate, ...ask }),
+                body: JSON.stringify(body),
             });
             const j = await r.json();
             if (!j.success) throw new Error(j.error);
@@ -164,7 +171,7 @@ export default function ShunshiApp() {
     // Clears the sealed question (otherwise an immediate re-submit hits the 初筮告 gate),
     // re-stamps the asking moment to now, and drops any open re-ask confirmation.
     function resetQuestion() {
-        setReading(null); setCast(null); setCups(null); setError(null); setSelected(undefined);
+        setReading(null); setCast(null); setCups(null); setError(null); setSelected(undefined); readBody.current = null;
         setGateOpen(false); setGateAck(false); setGateMs(0);
         setForm((f) => ({ ...f, question: "", when: localNow() }));
         setTimeout(() => {
@@ -176,7 +183,7 @@ export default function ShunshiApp() {
     // Full reset: birth details, location pin and the whole reading. Used after inactivity and
     // by "Clear my details" — nothing personal outlives the session in this tab.
     function clearAll() {
-        setReading(null); setCast(null); setCups(null); setError(null); setSelected(undefined);
+        setReading(null); setCast(null); setCups(null); setError(null); setSelected(undefined); readBody.current = null;
         setGateOpen(false); setGateAck(false); setGateMs(0);
         setPin(null); setShowPin(false); setQ("");
         setForm({ ...EMPTY_FORM, when: localNow() });
@@ -250,7 +257,7 @@ export default function ShunshiApp() {
     };
     const detail = useMemo(() => (selected ? hexagramByNumber(selected) : null), [selected]);
 
-    const stepTargets = [askRef, chartsRef, guaRef, cupRef, verdictRef, factorsRef] as const;
+    const stepTargets = [askRef, chartsRef, guaRef, cupRef, verdictRef, factorsRef, synthesisRef] as const;
 
     function goStep(i: number) {
         const el = stepTargets[i]?.current;
@@ -282,7 +289,7 @@ export default function ShunshiApp() {
                                 {isEn ? "Begin the reading" : "开始问事"}
                             </button>
                             <p className="text-xs tracking-wide text-white/45">
-                                {isEn ? "Ask → Chart → Hexagram → Cups → Verdict" : "问 → 命 → 卦 → 杯 → 断 → 因"}
+                                {isEn ? "Ask → Chart → Hexagram → Cups → Verdict → Synthesis" : "问 → 命 → 卦 → 杯 → 断 → 因 → 合"}
                             </p>
                         </div>
                     </div>
@@ -309,12 +316,12 @@ export default function ShunshiApp() {
                 <div className="sticky top-[76px] z-30 border-b border-[var(--border)] bg-[var(--mist)]/92 backdrop-blur-md">
                     <ol className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 py-2.5">
                         {STEPS.map((s, i) => {
-                            const reached = i <= step || (i === 5 && !!reading && !!final);
+                            const reached = i <= step || (i >= 5 && !!reading && !!final);
                             const current = i === step || (i === 5 && step >= 4 && !!final);
-                            const locked = i > 0 && !reading;
+                            const locked = (i > 0 && !reading) || (i === 6 && !final);
                             return (
                                 <li key={s}>
-                                    <button type="button" disabled={locked && i > 0 && !reading}
+                                    <button type="button" disabled={locked}
                                         onClick={() => goStep(i)}
                                         title={STEP_EN[s]}
                                         className={`flex items-center gap-2 px-3 py-1.5 text-sm transition ${
@@ -672,8 +679,16 @@ export default function ShunshiApp() {
 
                         <section ref={factorsRef} className="animate-rise scroll-mt-40">
                             <SectionTitle n="六" zh="因 · 一命二相三风水四积阴德五读书" en="Factors · what you can still move" />
-                            <FiveFactors reading={reading} />
+                            <FiveFactors reading={reading} onFactors={setFactorSummary} />
                         </section>
+
+                        {final && cast && cups && (
+                            <section ref={synthesisRef} className="animate-rise scroll-mt-40">
+                                <SectionTitle n="七" zh="合 · 综合解读" en="Synthesis · integrated interpretation" />
+                                <Interpretation request={readBody.current} castValues={cast.values} throws={cups.throws}
+                                    factors={factorSummary} round={cups} />
+                            </section>
+                        )}
                     </>
                 )}
             </div>
