@@ -25,12 +25,17 @@ Live app: [shunshi.vercel.app](https://shunshi.vercel.app)
 - **Privacy.** The prompt carries the question and the derived chart only. Birth date, clock time, true-solar birth
   time, birthplace and the location pin are never sent (regression-tested). Nothing is logged: no question, no
   chart, no output. The panel says what is sent before you press the button.
+- **Two ways to pay.** *Use my own API key*: the visitor pastes an Anthropic key, kept only in the browser (tab
+  session by default, "remember on this device" optional), sent with each request, used for that call and
+  discarded. *Subscribe · use our key*: a Subscribe button opens `SHUNSHI_SUBSCRIBE_URL`; the subscriber then
+  enters a signed, expiring pass code (`npm run pass:mint -- --days 30`) that unlocks the deployment key, with a
+  per-pass daily allowance and revocation by id. The deployment key is never used without a pass unless
+  `SHUNSHI_INTERPRET_FREE_PER_HOUR` opens a free quota. A rejected key or expired pass reopens the chooser.
 - **Model.** `claude-opus-5-5` at high effort by default, `SHUNSHI_INTERPRET_MODEL` to change it; Anthropic's
-  server-side refusal fallback is on; the static system prompt is prompt-cached. Off (with a note in the panel)
-  unless `ANTHROPIC_API_KEY` is set. Best-effort limit of 6 per client per hour per instance
-  (`SHUNSHI_INTERPRET_HOURLY_LIMIT`); 300 s `maxDuration` for the stream.
-- Regression suite `interpret`: input validation, server-side re-derivation, all six stages present, no birth
-  details or location in the prompt.
+  server-side refusal fallback is on; the static system prompt is prompt-cached. 300 s `maxDuration` for the stream.
+- Regression suites `interpret` (input validation, server-side re-derivation, all six stages present, no birth
+  details or location in the prompt) and `interpret-access` (pass signing, expiry, tampering, revocation; key
+  format; which key pays; limits; no secrets in the public status).
 - README: step 七, the endpoint, env vars; fixed the app table that a blank line split in two.
 
 ## v5.2.4 — Readable pattern names and a birthplace search on 合盘

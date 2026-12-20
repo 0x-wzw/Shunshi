@@ -42,10 +42,19 @@ the **打圣杯** question — so the *action* you are weighing and the *timing*
 verdict from the raw inputs (the browser's word is not taken for them), then sends Claude the question and the
 *derived* chart only — pillars, palaces, hexagrams, cups, scores and window dates. Birth date, clock time, true-solar
 birth time, birthplace and the location pin are never in the prompt (a regression test checks this), and nothing —
-question, chart or output — is logged. Off unless `ANTHROPIC_API_KEY` is set; then the panel shows a note instead.
-Default model `claude-opus-5-5` at high effort (override with `SHUNSHI_INTERPRET_MODEL`), with Anthropic's
-server-side refusal fallback on, prompt-cached system prompt, and a best-effort limit of 6 interpretations per
-client per hour per instance (`SHUNSHI_INTERPRET_HOURLY_LIMIT`).
+question, chart or output — is logged. Default model `claude-opus-5-5` at high effort (override with
+`SHUNSHI_INTERPRET_MODEL`), with Anthropic's server-side refusal fallback on and a prompt-cached system prompt.
+
+Who pays — the panel offers two buttons:
+
+| Access | How | Limits |
+|---|---|---|
+| **Use my own API key** | The visitor pastes an Anthropic key. Kept in the browser (tab session, or "remember on this device"); sent as `x-shunshi-anthropic-key` with each request, used for that one call and discarded — never logged or stored | 30/hour per client (`SHUNSHI_OWN_KEY_HOURLY_LIMIT`) |
+| **Subscribe · use our key** | "Subscribe" opens `SHUNSHI_SUBSCRIBE_URL` (e.g. a Stripe Payment Link). You then issue a pass code: `SHUNSHI_PASS_SECRET=… npm run pass:mint -- --days 30 --note order-123`. The subscriber pastes it; it unlocks `ANTHROPIC_API_KEY`. Passes are HMAC-signed with an expiry; revoke by id with `SHUNSHI_PASS_REVOKED` | 20/day per pass (`SHUNSHI_PASS_DAILY_LIMIT`) |
+| Free (optional) | `SHUNSHI_INTERPRET_FREE_PER_HOUR` > 0 lets anyone use the deployment key | per client per hour; default 0 = off |
+
+Without a key or a valid pass the endpoint answers 402. Limits are best-effort and per instance. The subscription
+button appears only when both `ANTHROPIC_API_KEY` and `SHUNSHI_PASS_SECRET` are set.
 
 **Location pin.** Optional in step 一: the phone's GPS longitude converts the *asking* moment to local true solar
 time, so the 当下卦's 时辰 is read the same way as the birth moment (e.g. 13:30 by the clock in KL is ≈ 12:32 true
@@ -77,8 +86,8 @@ change-maker, volatile path*); hover a tag for the Chinese. Release notes: [CHAN
    pins functions to Singapore, `sin1`). Every push to `main` then deploys to production; PRs get previews.
 2. **Settings → Environment Variables** (Production): `SHUNSHI_VISITOR_SECRET` (`openssl rand -hex 32`) and, for the
    inquiry log, `SHUNSHI_SHEETS_ID`, `SHUNSHI_SHEETS_CLIENT_EMAIL`, `SHUNSHI_SHEETS_PRIVATE_KEY` (see `.env.example`).
-   For 七 综合解读, add `ANTHROPIC_API_KEY` (and optionally `SHUNSHI_INTERPRET_MODEL`); without it that step is
-   simply shown as off.
+   For 七 综合解读 subscriptions, add `ANTHROPIC_API_KEY`, `SHUNSHI_PASS_SECRET` (`openssl rand -hex 32`) and
+   `SHUNSHI_SUBSCRIBE_URL`. Without them visitors can still use their own Anthropic key.
    Vercel sets `X-Forwarded-For`, so the per-IP reset works without extra config.
 3. On Vercel the main app (`/`, `/luopan`, `/ziwei` charts, `/heming`, `/bazi`) is pure TypeScript and runs as is.
    `/api/shunshi` (legacy) needs Python 3 and is unavailable there; use the Dockerfile for a host that has it.
@@ -409,7 +418,7 @@ hcalc.from_leibniz(42)                        # → hexagram with binary 101010
 | `POST` | `/api/ziwei` | Full Zi Wei chart, 格局, calibration, time audit trail |
 | `GET` | `/api/birthplaces?q=` | Birthplace search by English or Chinese name, or exact id (longitude + IANA zone) |
 | `POST` | `/api/divination` | 八卦占卜 reading: 八字, 紫微, 命卦, 本命卦, 当下卦, 时势 score + components, 30-day windows |
-| `GET` / `POST` | `/api/divination/interpret` | 七 综合解读: availability (`GET`); streamed integrated recommendation from the birth fields + `castValues`, `throws`, `factors`, `locale` (`POST`) |
+| `GET` / `POST` | `/api/divination/interpret` | 七 综合解读: open access paths, and pass validity with `x-shunshi-pass` (`GET`); streamed integrated recommendation from the birth fields + `castValues`, `throws`, `factors`, `locale`, paid by `x-shunshi-anthropic-key` or `x-shunshi-pass` (`POST`) |
 | `POST` | `/api/ziwei/reading` | Dataset readings for a chart (topics or `"auto"`) |
 | `POST` | `/api/ziwei/timing` | Rank candidate decision dates (择日) |
 | `POST` | `/api/heming` | Two-chart compatibility, `mode: business \| marriage` |

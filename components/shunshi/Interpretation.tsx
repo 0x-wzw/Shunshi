@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocale } from "@/components/LocaleProvider";
 import type { FactorSummary } from "@/lib/divination/interpret";
 
@@ -13,6 +13,8 @@ const ERRORS: Record<string, { zh: string; en: string }> = {
     config: { zh: "解读服务配置有误（API 密钥）。", en: "The interpretation service is misconfigured (API key)." },
     failed: { zh: "解读中断，请重试。", en: "The interpretation was interrupted — please retry." },
     aborted: { zh: "已停止。", en: "Stopped." },
+    badkey: { zh: "Anthropic 拒绝了此 API 密钥，请检查后重新输入。", en: "Anthropic rejected that API key — check it and enter it again." },
+    "ownkey-rejected": { zh: "Anthropic 拒绝了此请求（账户额度或模型权限？）。", en: "Anthropic rejected the request on your key (credit balance or model access?)." },
 };
 
 /** Minimal, safe Markdown → React: ##/### headings, -/1. lists, **bold**, *italic*. No HTML is ever injected. */
@@ -67,9 +69,170 @@ export function Markdown({ text }: { text: string }) {
 
 type Status = "idle" | "loading" | "streaming" | "done" | "error";
 
+interface AccessStatus { ownKey: boolean; subscription: boolean; free: number; subscribeUrl: string | null }
+type Mode = "own-key" | "pass" | "free";
+
+const KEY_STORE = "shunshi.anthropic-key";
+const PASS_STORE = "shunshi.interpret-pass";
+const KEY_RE = /^sk-ant-[A-Za-z0-9_-]{20,250}$/;
+
+function readStore(k: string): { value: string; remembered: boolean } {
+    try {
+        const l = localStorage.getItem(k); if (l) return { value: l, remembered: true };
+        const s = sessionStorage.getItem(k); if (s) return { value: s, remembered: false };
+    } catch { /* storage unavailable */ }
+    return { value: "", remembered: false };
+}
+function writeStore(k: string, v: string, remember: boolean) {
+    try {
+        localStorage.removeItem(k); sessionStorage.removeItem(k);
+        if (v) (remember ? localStorage : sessionStorage).setItem(k, v);
+    } catch { /* storage unavailable */ }
+}
+
+/** Own key or subscription pass, chosen and kept in this browser only. */
+function useAccess() {
+    const [status, setStatus] = useState<AccessStatus | null>(null);
+    const [ownKey, setOwnKey] = useState("");
+    const [pass, setPass] = useState("");
+    const [passExpires, setPassExpires] = useState<number | null>(null);
+
+    const checkPass = useCallback(async (code: string) => {
+        const r = await fetch("/api/divination/interpret", { headers: code ? { "x-shunshi-pass": code } : {}, cache: "no-store" });
+        const j = await r.json();
+        setStatus({ ownKey: j.ownKey, subscription: j.subscription, free: j.free, subscribeUrl: j.subscribeUrl });
+        return j.pass as { valid: boolean; expires?: number; reason?: string } | undefined;
+    }, []);
+
+    useEffect(() => {
+        const k = readStore(KEY_STORE).value;
+        const p = readStore(PASS_STORE).value;
+        if (k) setOwnKey(k);
+        checkPass(p).then((v) => {
+            if (p && v?.valid) { setPass(p); setPassExpires(v.expires ?? null); }
+            else if (p) writeStore(PASS_STORE, "", false);
+        }).catch(() => setStatus({ ownKey: true, subscription: false, free: 0, subscribeUrl: null }));
+    }, [checkPass]);
+
+    const mode: Mode | null = ownKey ? "own-key" : pass ? "pass" : status && status.free > 0 ? "free" : null;
+    return {
+        status, mode, ownKey, pass, passExpires,
+        saveKey(k: string, remember: boolean) { writeStore(KEY_STORE, k, remember); setOwnKey(k); },
+        forgetKey() { writeStore(KEY_STORE, "", false); setOwnKey(""); },
+        async savePass(code: string) {
+            const v = await checkPass(code);
+            if (!v?.valid) return v?.reason ?? "invalid";
+            writeStore(PASS_STORE, code, true); setPass(code); setPassExpires(v.expires ?? null);
+            return null;
+        },
+        forgetPass() { writeStore(PASS_STORE, "", false); setPass(""); setPassExpires(null); },
+        headers(): Record<string, string> {
+            if (ownKey) return { "x-shunshi-anthropic-key": ownKey };
+            if (pass) return { "x-shunshi-pass": pass };
+            return {};
+        },
+    };
+}
+
+const PASS_REASON: Record<string, { zh: string; en: string }> = {
+    expired: { zh: "此订阅码已到期。", en: "That pass has expired." },
+    revoked: { zh: "此订阅码已停用。", en: "That pass has been revoked." },
+    disabled: { zh: "本站未开放订阅。", en: "Subscriptions are not offered here." },
+    invalid: { zh: "订阅码无效。", en: "That pass code is not valid." },
+    malformed: { zh: "订阅码无效。", en: "That pass code is not valid." },
+};
+
+function AccessPanel({ access, en, onDone }: { access: ReturnType<typeof useAccess>; en: boolean; onDone: () => void }) {
+    const st = access.status;
+    const [tab, setTab] = useState<"key" | "sub">(st?.subscription && !access.ownKey ? "sub" : "key");
+    const [key, setKey] = useState("");
+    const [remember, setRemember] = useState(false);
+    const [code, setCode] = useState("");
+    const [msg, setMsg] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
+    const tabBtn = (t: "key" | "sub", label: string) => (
+        <button type="button" onClick={() => { setTab(t); setMsg(null); }}
+            className={`px-4 py-2 text-sm font-semibold transition ${tab === t ? "bg-[var(--gold)] text-[var(--ink)]" : "bg-white/10 text-white/80 hover:bg-white/15"}`}
+            style={{ borderRadius: 6 }} aria-pressed={tab === t}>{label}</button>
+    );
+    return (
+        <div className="mt-5 border border-white/15 bg-white/5 p-4 sm:p-5" style={{ borderRadius: 8 }}>
+            <div className="flex flex-wrap gap-2">
+                {tabBtn("key", en ? "Use my own API key" : "使用自己的 API 密钥")}
+                {st?.subscription && tabBtn("sub", en ? "Subscribe · use our key" : "订阅 · 使用本站密钥")}
+            </div>
+            {tab === "key" ? (
+                <form className="mt-4 space-y-3" onSubmit={(e) => {
+                    e.preventDefault();
+                    const k = key.trim();
+                    if (!KEY_RE.test(k)) { setMsg(en ? "An Anthropic API key starts with sk-ant-." : "Anthropic API 密钥应以 sk-ant- 开头。"); return; }
+                    access.saveKey(k, remember); setKey(""); setMsg(null); onDone();
+                }}>
+                    <label className="block text-xs text-white/70" htmlFor="shunshi-own-key">
+                        {en ? "Anthropic API key — you pay Anthropic directly, a few cents per interpretation." : "Anthropic API 密钥——费用直接由您的 Anthropic 账户支付，每次约数美分。"}
+                    </label>
+                    <input id="shunshi-own-key" type="password" autoComplete="off" spellCheck={false} value={key}
+                        onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…"
+                        className="w-full border border-white/20 bg-black/30 px-3 py-2 font-mono text-sm text-white placeholder:text-white/30 focus:border-[var(--gold)] focus:outline-none"
+                        style={{ borderRadius: 6 }} />
+                    <label className="flex items-center gap-2 text-xs text-white/70">
+                        <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="accent-[var(--gold)]" />
+                        {en ? "Remember on this device (otherwise forgotten when the tab closes)" : "在此设备上记住（否则关闭标签页即清除）"}
+                    </label>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <button type="submit" className="bg-[var(--gold)] px-4 py-2 text-sm font-bold text-[var(--ink)] hover:brightness-110" style={{ borderRadius: 6 }}>
+                            {en ? "Use this key" : "使用此密钥"}
+                        </button>
+                        <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer" className="text-xs text-[var(--gold)] underline-offset-2 hover:underline">
+                            {en ? "Get a key at console.anthropic.com" : "在 console.anthropic.com 获取密钥"}
+                        </a>
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-white/45">
+                        {en
+                            ? "Kept only in this browser. Sent with each interpretation request to our server, used for that one call to Anthropic and discarded — never logged or stored."
+                            : "密钥只保存在本浏览器。每次解读随请求发送至本站服务器，仅用于该次调用 Anthropic，用后即弃，不记录、不存储。"}
+                    </p>
+                </form>
+            ) : (
+                <form className="mt-4 space-y-3" onSubmit={async (e) => {
+                    e.preventDefault();
+                    setBusy(true); setMsg(null);
+                    const reason = await access.savePass(code.trim()).catch(() => "invalid");
+                    setBusy(false);
+                    if (reason) { const m = PASS_REASON[reason] ?? PASS_REASON.invalid; setMsg(en ? m.en : m.zh); return; }
+                    setCode(""); onDone();
+                }}>
+                    <p className="text-sm text-white/80">
+                        {en
+                            ? "Subscribers use the Shunshi key — no Anthropic account needed. After subscribing you receive a pass code; enter it below."
+                            : "订阅后使用本站密钥，无需 Anthropic 账户。订阅完成后您会收到一个订阅码，在下方输入即可。"}
+                    </p>
+                    {st?.subscribeUrl && (
+                        <a href={st.subscribeUrl} target="_blank" rel="noopener noreferrer"
+                            className="inline-block bg-[var(--gold)] px-4 py-2 text-sm font-bold text-[var(--ink)] hover:brightness-110" style={{ borderRadius: 6 }}>
+                            {en ? "Subscribe" : "立即订阅"}
+                        </a>
+                    )}
+                    <label className="block text-xs text-white/70" htmlFor="shunshi-pass">{en ? "I have a pass code" : "我已有订阅码"}</label>
+                    <div className="flex flex-wrap gap-2">
+                        <input id="shunshi-pass" autoComplete="off" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} placeholder="SS1.…"
+                            className="min-w-0 flex-1 border border-white/20 bg-black/30 px-3 py-2 font-mono text-sm text-white placeholder:text-white/30 focus:border-[var(--gold)] focus:outline-none"
+                            style={{ borderRadius: 6 }} />
+                        <button type="submit" disabled={busy || !code.trim()} className="bg-white/15 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20 disabled:opacity-50" style={{ borderRadius: 6 }}>
+                            {busy ? "…" : en ? "Activate" : "启用"}
+                        </button>
+                    </div>
+                </form>
+            )}
+            {msg && <p className="mt-3 text-sm text-red-300" role="alert">{msg}</p>}
+        </div>
+    );
+}
+
 /**
  * 七 · 综合解读 — sends the question and the completed reading to /api/divination/interpret and
  * streams the integrated recommendation. `request` is the birth body the reading was made from.
+ * Paid for by the visitor's own Anthropic key, or by the deployment's key with a subscription pass.
  */
 export function Interpretation({ request, castValues, throws, factors, round }: {
     request: Record<string, unknown> | null;
@@ -80,15 +243,13 @@ export function Interpretation({ request, castValues, throws, factors, round }: 
 }) {
     const { locale } = useLocale();
     const en = locale === "en";
-    const [available, setAvailable] = useState<boolean | null>(null);
+    const access = useAccess();
+    const [choosing, setChoosing] = useState(false);
     const [status, setStatus] = useState<Status>("idle");
     const [text, setText] = useState("");
     const [error, setError] = useState<string | null>(null);
     const abort = useRef<AbortController | null>(null);
 
-    useEffect(() => {
-        fetch("/api/divination/interpret").then((r) => r.json()).then((j) => setAvailable(Boolean(j.available))).catch(() => setAvailable(false));
-    }, []);
     // A new cast, new cups or a new question invalidates the previous interpretation.
     useEffect(() => {
         abort.current?.abort();
@@ -98,17 +259,21 @@ export function Interpretation({ request, castValues, throws, factors, round }: 
 
     async function run() {
         if (!request || !castValues) return;
+        if (!access.mode) { setChoosing(true); return; }
         abort.current?.abort();
         const ctrl = new AbortController();
         abort.current = ctrl;
         setStatus("loading"); setText(""); setError(null);
         try {
             const r = await fetch("/api/divination/interpret", {
-                method: "POST", headers: { "Content-Type": "application/json" }, signal: ctrl.signal,
+                method: "POST", headers: { "Content-Type": "application/json", ...access.headers() }, signal: ctrl.signal,
                 body: JSON.stringify({ ...request, castValues, throws, factors, locale }),
             });
             if (!r.ok || !r.body) {
                 const j = await r.json().catch(() => null);
+                if (j?.code === "badkey") access.forgetKey();
+                if (typeof j?.code === "string" && /^pass-(expired|revoked|invalid|malformed|disabled)$/.test(j.code)) access.forgetPass();
+                if (r.status === 401 || r.status === 402 || j?.code === "badkey") setChoosing(true);
                 throw new Error(j?.error ?? `HTTP ${r.status}`);
             }
             const reader = r.body.getReader();
@@ -125,6 +290,7 @@ export function Interpretation({ request, castValues, throws, factors, round }: 
             const cut = acc.indexOf(ERROR_MARK);
             if (cut !== -1) {
                 const code = acc.slice(cut + ERROR_MARK.length).trim();
+                if (code === "badkey") { access.forgetKey(); setChoosing(true); }
                 const e = ERRORS[code] ?? ERRORS.failed;
                 setError(en ? e.en : e.zh);
                 setStatus(cut > 0 ? "done" : "error");
@@ -140,15 +306,12 @@ export function Interpretation({ request, castValues, throws, factors, round }: 
     }
 
     const busy = status === "loading" || status === "streaming";
-    if (available === false) {
-        return (
-            <p className="border border-dashed border-[var(--border)] p-5 text-sm text-[var(--muted)]" style={{ borderRadius: 10 }}>
-                {en
-                    ? "The integrated interpretation is not switched on for this deployment (no model API key configured). Every stage above is still complete on its own."
-                    : "本站尚未开启综合解读（未配置模型 API 密钥）。以上六阶各自完整可用。"}
-            </p>
-        );
-    }
+    const expiry = access.passExpires ? new Date(access.passExpires * 1000).toISOString().slice(0, 10) : "";
+    const modeLabel = access.mode === "own-key"
+        ? (en ? `Using your API key ····${access.ownKey.slice(-4)}` : `使用您的 API 密钥 ····${access.ownKey.slice(-4)}`)
+        : access.mode === "pass" ? (en ? `Subscriber · until ${expiry}` : `订阅中 · 至 ${expiry}`)
+        : access.mode === "free" ? (en ? `Free trial · ${access.status?.free}/hour` : `免费试用 · 每小时 ${access.status?.free} 次`)
+        : null;
 
     return (
         <div className="space-y-4">
@@ -163,7 +326,7 @@ export function Interpretation({ request, castValues, throws, factors, round }: 
                         : "以所问为纲，合观六阶：何处互证、何处相左，以及当下该怎么做——并据有利窗口给出时间。"}
                 </p>
                 <div className="mt-5 flex flex-wrap items-center gap-3">
-                    <button type="button" onClick={run} disabled={busy || available === null || !castValues}
+                    <button type="button" onClick={run} disabled={busy || !access.status || !castValues}
                         className="bg-[var(--gold)] px-5 py-2.5 text-sm font-bold text-[var(--ink)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
                         style={{ borderRadius: 6 }}>
                         {busy ? (en ? "Interpreting…" : "解读中…") : status === "done" ? (en ? "Interpret again" : "重新解读") : (en ? "Integrated interpretation" : "综合解读")}
@@ -174,7 +337,24 @@ export function Interpretation({ request, castValues, throws, factors, round }: 
                             {en ? "Stop" : "停止"}
                         </button>
                     )}
+                    {access.status && (
+                        <span className="flex flex-wrap items-center gap-2 text-xs text-white/60">
+                            {modeLabel && <span className="border border-white/20 px-2 py-1" style={{ borderRadius: 999 }}>{modeLabel}</span>}
+                            <button type="button" onClick={() => setChoosing((v) => !v)} className="text-[var(--gold)] underline-offset-2 hover:underline">
+                                {modeLabel ? (en ? "Change" : "更改") : (en ? "API key or subscription" : "API 密钥或订阅")}
+                            </button>
+                            {access.mode === "own-key" && (
+                                <button type="button" onClick={access.forgetKey} className="hover:text-white hover:underline">{en ? "Forget key" : "清除密钥"}</button>
+                            )}
+                            {access.mode === "pass" && (
+                                <button type="button" onClick={access.forgetPass} className="hover:text-white hover:underline">{en ? "Remove pass" : "移除订阅码"}</button>
+                            )}
+                        </span>
+                    )}
                 </div>
+                {access.status && (choosing || !access.mode) && (
+                    <AccessPanel access={access} en={en} onDone={() => setChoosing(false)} />
+                )}
                 <p className="mt-4 max-w-measure text-[11px] leading-relaxed text-white/45">
                     {en
                         ? "Sends your question and the derived reading (pillars, palaces, hexagrams, cups, scores) to Anthropic's Claude API. Your birth date, time and birthplace are not sent, and nothing is stored."

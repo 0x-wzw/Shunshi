@@ -11,7 +11,8 @@
     "test": "node scripts/regression/run.mjs",
     "typecheck": "tsc --noEmit",
     "typecheck:engine": "tsc --noEmit -p tsconfig.engine.json",
-    "readings:fetch": "node scripts/readings/fetch.mjs"
+    "readings:fetch": "node scripts/readings/fetch.mjs",
+    "pass:mint": "tsx --import ./scripts/regression/stub-server-only.mjs scripts/pass/mint.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

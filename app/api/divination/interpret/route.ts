@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createHash } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { parseChartRequest } from "@/lib/shunshi/input";
 import { divinationReading } from "@/lib/divination/reading";
 import { BirthInputError } from "@/lib/time/birth-moment";
 import { clientIp } from "@/lib/server/visitor";
+import { accessConfig, accessStatus, resolveAccess, verifyPass } from "@/lib/server/interpret-access";
 import {
     INTERPRET_SYSTEM, InterpretInputError, buildInterpretPrompt, interpretContext, parseInterpretExtras,
 } from "@/lib/divination/interpret";
@@ -13,40 +13,33 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 
 const MODEL = process.env.SHUNSHI_INTERPRET_MODEL || "claude-opus-5-5";
-const HOURLY_LIMIT = Number(process.env.SHUNSHI_INTERPRET_HOURLY_LIMIT) || 6;
 const MAX_BODY = 8_000;
 /** Marks an in-stream failure after text has started; the client strips and shows it. */
 const ERROR_MARK = "\n\n\u2063ERROR:";
 
-const available = () => Boolean(process.env.ANTHROPIC_API_KEY);
-
-// Best-effort per-instance limit, keyed by a hash of the client address (never stored raw).
-const hits = new Map<string, number[]>();
-function allow(headers: Headers, now = Date.now()): boolean {
-    const key = createHash("sha256").update(`interpret:${clientIp(headers)}`).digest("base64url");
-    const recent = (hits.get(key) ?? []).filter((t) => now - t < 3_600_000);
-    if (recent.length >= HOURLY_LIMIT) { hits.set(key, recent); return false; }
-    recent.push(now); hits.set(key, recent);
-    if (hits.size > 5_000) for (const [k, v] of hits) if (!v.some((t) => now - t < 3_600_000)) hits.delete(k);
-    return true;
-}
-
-/** GET — whether the integrated interpretation is switched on (a key is configured). */
-export function GET() {
-    return NextResponse.json({ available: available() });
+/**
+ * GET — which ways in are open: own key (always), subscription pass, free quota, subscribe link.
+ * With an `x-shunshi-pass` header, also reports whether that pass is valid and when it expires.
+ */
+export function GET(req: NextRequest) {
+    const c = accessConfig();
+    const pass = req.headers.get("x-shunshi-pass");
+    const check = pass ? verifyPass(pass, c) : null;
+    return NextResponse.json({
+        ...accessStatus(c),
+        ...(check ? { pass: check.ok ? { valid: true, expires: check.payload.exp } : { valid: false, reason: check.reason } } : {}),
+    }, { headers: { "Cache-Control": "no-store" } });
 }
 
 /**
  * POST /api/divination/interpret — 综合解读.
  * Body: the same birth fields and question as /api/divination, plus the browser-side results:
  *   castValues (six coin line values), throws (the 圣杯 sequence), factors [{key, score, headline}], locale.
+ * Headers: `x-shunshi-anthropic-key` (the visitor's own key) or `x-shunshi-pass` (subscription).
  * The reading, cast, cup outcome and verdict are recomputed here. Streams the interpretation as
  * plain text. Nothing is logged: no question, no birth data, no model output.
  */
 export async function POST(req: NextRequest) {
-    if (!available()) {
-        return NextResponse.json({ success: false, error: "Integrated interpretation is not configured on this deployment." }, { status: 503 });
-    }
     const text = await req.text();
     if (text.length > MAX_BODY) return NextResponse.json({ success: false, error: "Request too large" }, { status: 413 });
 
@@ -64,11 +57,17 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, error: known ? (error as Error).message : "Invalid request" }, { status: 400 });
     }
 
-    if (!allow(req.headers)) {
-        return NextResponse.json({ success: false, error: locale === "en" ? "Hourly limit reached — try again later." : "本小时解读次数已满，请稍后再试。" }, { status: 429 });
+    // Own key or subscription pass; the key is used for this call only and never logged.
+    const access = resolveAccess({
+        ownKey: req.headers.get("x-shunshi-anthropic-key"),
+        pass: req.headers.get("x-shunshi-pass"),
+        client: clientIp(req.headers),
+    });
+    if (!access.ok) {
+        return NextResponse.json({ success: false, code: access.code, error: accessMessage(access.code, locale) }, { status: access.status });
     }
 
-    const client = new Anthropic();
+    const client = new Anthropic({ apiKey: access.apiKey });
     const encoder = new TextEncoder();
     const stream = new ReadableStream<Uint8Array>({
         async start(controller) {
@@ -91,7 +90,8 @@ export async function POST(req: NextRequest) {
                 else if (final.stop_reason === "max_tokens") write(`${ERROR_MARK}truncated`);
             } catch (error) {
                 const code = error instanceof Anthropic.RateLimitError ? "busy"
-                    : error instanceof Anthropic.AuthenticationError ? "config"
+                    : error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError ? (access.mode === "own-key" ? "badkey" : "config")
+                    : error instanceof Anthropic.BadRequestError && access.mode === "own-key" ? "ownkey-rejected"
                     : error instanceof Anthropic.APIUserAbortError ? "aborted"
                     : "failed";
                 if (code !== "aborted") console.error("Interpret API error:", error instanceof Anthropic.APIError ? `${error.status} ${error.name}` : (error as Error)?.name);
@@ -104,4 +104,22 @@ export async function POST(req: NextRequest) {
     return new Response(stream, {
         headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
     });
+}
+
+const MESSAGES: Record<string, { zh: string; en: string }> = {
+    "badkey": { zh: "API 密钥格式不对（应以 sk-ant- 开头）。", en: "That does not look like an Anthropic API key (it should start with sk-ant-)." },
+    "limit": { zh: "本小时使用次数已满，请稍后再试。", en: "Hourly limit reached — try again later." },
+    "free-limit": { zh: "本小时免费次数已用完。可使用自己的 API 密钥或订阅。", en: "Free uses for this hour are spent. Use your own API key or subscribe." },
+    "pass-limit": { zh: "今日订阅额度已用完，明日恢复。", en: "Today's subscription allowance is used up — it resets within 24 hours." },
+    "pass-expired": { zh: "订阅已到期，请续订。", en: "Your subscription pass has expired — please renew." },
+    "pass-revoked": { zh: "此订阅码已停用。", en: "This pass has been revoked." },
+    "pass-invalid": { zh: "订阅码无效。", en: "That pass code is not valid." },
+    "pass-malformed": { zh: "订阅码无效。", en: "That pass code is not valid." },
+    "pass-disabled": { zh: "本站未开放订阅。", en: "Subscriptions are not offered on this deployment." },
+    "nohouse": { zh: "本站未开放订阅。", en: "Subscriptions are not offered on this deployment." },
+    "needs-access": { zh: "请输入自己的 Anthropic API 密钥，或订阅后使用本站密钥。", en: "Add your own Anthropic API key, or subscribe to use ours." },
+};
+function accessMessage(code: string, locale: "zh" | "en") {
+    const m = MESSAGES[code] ?? MESSAGES["needs-access"];
+    return locale === "en" ? m.en : m.zh;
 }
