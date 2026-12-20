@@ -4,7 +4,8 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 /**
  * Who pays for an integrated interpretation (七 合).
  *
- *   1. Own key — the visitor pastes an Anthropic API key. It is sent with that one request
+ *   1. Own key — the visitor pastes an Anthropic API key, or configures any OpenAI-protocol endpoint
+ *      (lib/server/llm-openai.ts). It is sent with that one request
  *      (header `x-shunshi-anthropic-key`), used for that call and dropped: never logged, never
  *      stored server-side.
  *   2. Pass — a subscriber holds a signed pass code (header `x-shunshi-pass`) that unlocks the
@@ -45,6 +46,7 @@ export function accessConfig(env: Env = process.env): AccessConfig {
 export function accessStatus(c: AccessConfig) {
   return {
     ownKey: true,
+    customLlm: true,
     subscription: Boolean(c.houseKey && c.passSecret),
     free: c.houseKey ? c.freePerHour : 0,
     subscribeUrl: c.houseKey && c.passSecret ? c.subscribeUrl : null,
@@ -99,7 +101,7 @@ function take(bucket: string, limit: number, windowMs: number, now: number): boo
 const h = (s: string) => createHash('sha256').update(s).digest('base64url').slice(0, 22);
 
 export type Access =
-  | { ok: true; mode: 'own-key' | 'pass' | 'free'; apiKey: string; passExpires?: number }
+  | { ok: true; mode: 'own-key' | 'own-llm' | 'pass' | 'free'; apiKey: string; passExpires?: number }
   | { ok: false; status: 400 | 401 | 402 | 429; code: string };
 
 /**
@@ -107,10 +109,14 @@ export type Access =
  * `client` is an opaque client identifier (it is hashed here).
  */
 export function resolveAccess(
-  { ownKey, pass, client }: { ownKey?: string | null; pass?: string | null; client: string },
+  { ownKey, ownLlm, pass, client }: { ownKey?: string | null; ownLlm?: boolean; pass?: string | null; client: string },
   c: AccessConfig = accessConfig(),
   now = Date.now(),
 ): Access {
+  if (ownLlm) {
+    if (!take(`own:${h(client)}`, c.ownKeyPerHour, 3_600_000, now)) return { ok: false, status: 429, code: 'limit' };
+    return { ok: true, mode: 'own-llm', apiKey: '' };
+  }
   const key = ownKey?.trim();
   if (key) {
     if (!looksLikeAnthropicKey(key)) return { ok: false, status: 400, code: 'badkey' };

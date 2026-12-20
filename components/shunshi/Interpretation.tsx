@@ -14,6 +14,12 @@ const ERRORS: Record<string, { zh: string; en: string }> = {
     failed: { zh: "解读中断，请重试。", en: "The interpretation was interrupted — please retry." },
     aborted: { zh: "已停止。", en: "Stopped." },
     badkey: { zh: "Anthropic 拒绝了此 API 密钥，请检查后重新输入。", en: "Anthropic rejected that API key — check it and enter it again." },
+    "llm-badkey": { zh: "接口拒绝了此 API 密钥（401/403），请检查密钥与认证方式。", en: "The endpoint rejected the key (401/403) — check the key and the authentication header." },
+    "llm-endpoint": { zh: "找不到接口或模型（地址、协议或模型名有误？）。", en: "Endpoint or model not found — check the base URL, protocol and model name." },
+    "llm-busy": { zh: "接口限流（429），请稍后再试。", en: "The endpoint is rate-limiting (429) — try again shortly." },
+    "llm-blocked": { zh: "该地址解析到内网或本机，已拦截。", en: "That host resolves to a private or local address and was blocked." },
+    "llm-rejected": { zh: "接口拒绝了请求（参数或模型不支持？）。", en: "The endpoint rejected the request (unsupported model or parameters?)." },
+    "llm-failed": { zh: "自定义模型调用失败，请重试或检查设置。", en: "The call to your model failed — retry or check the settings." },
     "ownkey-rejected": { zh: "Anthropic 拒绝了此请求（账户额度或模型权限？）。", en: "Anthropic rejected the request on your key (credit balance or model access?)." },
 };
 
@@ -70,7 +76,35 @@ export function Markdown({ text }: { text: string }) {
 type Status = "idle" | "loading" | "streaming" | "done" | "error";
 
 interface AccessStatus { ownKey: boolean; subscription: boolean; free: number; subscribeUrl: string | null }
-type Mode = "own-key" | "pass" | "free";
+type Mode = "own-key" | "own-llm" | "pass" | "free";
+
+export interface LlmConfig {
+    preset: string;
+    label: string;
+    baseUrl: string;
+    model: string;
+    protocol: "chat" | "responses";
+    auth: "bearer" | "api-key" | "none";
+    key: string;
+}
+
+/** OpenAI-protocol providers. Base URLs are editable; "Custom" takes any https endpoint. */
+export const LLM_PRESETS: Array<{ id: string; label: string; baseUrl: string; protocol: LlmConfig["protocol"]; auth: LlmConfig["auth"] }> = [
+    { id: "openai", label: "OpenAI", baseUrl: "https://api.openai.com/v1", protocol: "responses", auth: "bearer" },
+    { id: "azure", label: "Azure OpenAI", baseUrl: "https://YOUR-RESOURCE.openai.azure.com/openai/v1", protocol: "chat", auth: "api-key" },
+    { id: "deepseek", label: "DeepSeek", baseUrl: "https://api.deepseek.com/v1", protocol: "chat", auth: "bearer" },
+    { id: "qwen", label: "Qwen · 通义千问 (DashScope)", baseUrl: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", protocol: "chat", auth: "bearer" },
+    { id: "kimi", label: "Kimi · Moonshot", baseUrl: "https://api.moonshot.ai/v1", protocol: "chat", auth: "bearer" },
+    { id: "glm", label: "GLM · 智谱", baseUrl: "https://open.bigmodel.cn/api/paas/v4", protocol: "chat", auth: "bearer" },
+    { id: "gemini", label: "Google Gemini (OpenAI endpoint)", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", protocol: "chat", auth: "bearer" },
+    { id: "xai", label: "xAI", baseUrl: "https://api.x.ai/v1", protocol: "chat", auth: "bearer" },
+    { id: "mistral", label: "Mistral", baseUrl: "https://api.mistral.ai/v1", protocol: "chat", auth: "bearer" },
+    { id: "groq", label: "Groq", baseUrl: "https://api.groq.com/openai/v1", protocol: "chat", auth: "bearer" },
+    { id: "openrouter", label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", protocol: "chat", auth: "bearer" },
+    { id: "together", label: "Together AI", baseUrl: "https://api.together.xyz/v1", protocol: "chat", auth: "bearer" },
+    { id: "custom", label: "Custom (OpenAI-compatible)", baseUrl: "", protocol: "chat", auth: "bearer" },
+];
+const LLM_STORE = "shunshi.llm-endpoint";
 
 const KEY_STORE = "shunshi.anthropic-key";
 const PASS_STORE = "shunshi.interpret-pass";
@@ -94,6 +128,7 @@ function writeStore(k: string, v: string, remember: boolean) {
 function useAccess() {
     const [status, setStatus] = useState<AccessStatus | null>(null);
     const [ownKey, setOwnKey] = useState("");
+    const [llm, setLlm] = useState<LlmConfig | null>(null);
     const [pass, setPass] = useState("");
     const [passExpires, setPassExpires] = useState<number | null>(null);
 
@@ -106,6 +141,7 @@ function useAccess() {
 
     useEffect(() => {
         const k = readStore(KEY_STORE).value;
+        try { const l = readStore(LLM_STORE).value; if (l) setLlm(JSON.parse(l)); } catch { /* ignore a corrupt entry */ }
         const p = readStore(PASS_STORE).value;
         if (k) setOwnKey(k);
         checkPass(p).then((v) => {
@@ -114,10 +150,12 @@ function useAccess() {
         }).catch(() => setStatus({ ownKey: true, subscription: false, free: 0, subscribeUrl: null }));
     }, [checkPass]);
 
-    const mode: Mode | null = ownKey ? "own-key" : pass ? "pass" : status && status.free > 0 ? "free" : null;
+    const mode: Mode | null = llm ? "own-llm" : ownKey ? "own-key" : pass ? "pass" : status && status.free > 0 ? "free" : null;
     return {
-        status, mode, ownKey, pass, passExpires,
-        saveKey(k: string, remember: boolean) { writeStore(KEY_STORE, k, remember); setOwnKey(k); },
+        status, mode, ownKey, llm, pass, passExpires,
+        saveKey(k: string, remember: boolean) { writeStore(LLM_STORE, "", false); setLlm(null); writeStore(KEY_STORE, k, remember); setOwnKey(k); },
+        saveLlm(c: LlmConfig, remember: boolean) { writeStore(KEY_STORE, "", false); setOwnKey(""); writeStore(LLM_STORE, JSON.stringify(c), remember); setLlm(c); },
+        forgetLlm() { writeStore(LLM_STORE, "", false); setLlm(null); },
         forgetKey() { writeStore(KEY_STORE, "", false); setOwnKey(""); },
         async savePass(code: string) {
             const v = await checkPass(code);
@@ -127,6 +165,12 @@ function useAccess() {
         },
         forgetPass() { writeStore(PASS_STORE, "", false); setPass(""); setPassExpires(null); },
         headers(): Record<string, string> {
+            if (llm) {
+                return {
+                    "x-shunshi-llm-base": llm.baseUrl, "x-shunshi-llm-model": llm.model, "x-shunshi-llm-protocol": llm.protocol,
+                    "x-shunshi-llm-auth": llm.auth, ...(llm.auth !== "none" ? { "x-shunshi-llm-key": llm.key } : {}),
+                };
+            }
             if (ownKey) return { "x-shunshi-anthropic-key": ownKey };
             if (pass) return { "x-shunshi-pass": pass };
             return {};
@@ -142,9 +186,88 @@ const PASS_REASON: Record<string, { zh: string; en: string }> = {
     malformed: { zh: "订阅码无效。", en: "That pass code is not valid." },
 };
 
+const inputCls = "w-full border border-white/20 bg-black/30 px-3 py-2 text-sm text-white placeholder:text-white/30 focus:border-[var(--gold)] focus:outline-none";
+
+function LlmForm({ access, en, onDone }: { access: ReturnType<typeof useAccess>; en: boolean; onDone: () => void }) {
+    const cur = access.llm;
+    const [preset, setPreset] = useState(cur?.preset ?? "openai");
+    const p = LLM_PRESETS.find((x) => x.id === preset) ?? LLM_PRESETS[0];
+    const [baseUrl, setBaseUrl] = useState(cur?.baseUrl ?? p.baseUrl);
+    const [protocol, setProtocol] = useState<LlmConfig["protocol"]>(cur?.protocol ?? p.protocol);
+    const [auth, setAuth] = useState<LlmConfig["auth"]>(cur?.auth ?? p.auth);
+    const [model, setModel] = useState(cur?.model ?? "");
+    const [key, setKey] = useState(cur?.key ?? "");
+    const [remember, setRemember] = useState(false);
+    const [msg, setMsg] = useState<string | null>(null);
+    const pick = (id: string) => {
+        const n = LLM_PRESETS.find((x) => x.id === id)!;
+        setPreset(id); setBaseUrl(n.baseUrl); setProtocol(n.protocol); setAuth(n.auth); setMsg(null);
+    };
+    const field = (id: string, label: string, el: ReactNode) => (
+        <div className="space-y-1"><label className="block text-xs text-white/70" htmlFor={id}>{label}</label>{el}</div>
+    );
+    return (
+        <form className="mt-4 space-y-3" onSubmit={(e) => {
+            e.preventDefault();
+            let u: URL | null = null;
+            try { u = new URL(baseUrl.trim()); } catch { /* invalid */ }
+            if (!u || u.protocol !== "https:" || /YOUR-RESOURCE/.test(baseUrl)) { setMsg(en ? "Enter the full https:// base URL of the API." : "请填写完整的 https:// 接口地址。"); return; }
+            if (!/^[\w.:/@+-]{1,160}$/.test(model.trim())) { setMsg(en ? "Enter the model name exactly as your provider lists it." : "请按提供方文档填写模型名称。"); return; }
+            if (auth !== "none" && !/^[\x21-\x7e]{1,600}$/.test(key.trim())) { setMsg(en ? "Enter the API key, or set authentication to none." : "请填写 API 密钥，或将认证方式设为「无」。"); return; }
+            access.saveLlm({ preset, label: preset === "custom" ? u.host : p.label, baseUrl: baseUrl.trim(), model: model.trim(), protocol, auth, key: auth === "none" ? "" : key.trim() }, remember);
+            onDone();
+        }}>
+            {field("shunshi-llm-preset", en ? "Provider" : "提供方", (
+                <select id="shunshi-llm-preset" value={preset} onChange={(e) => pick(e.target.value)} className={inputCls} style={{ borderRadius: 6 }}>
+                    {LLM_PRESETS.map((x) => <option key={x.id} value={x.id} className="text-black">{x.label}</option>)}
+                </select>
+            ))}
+            {field("shunshi-llm-base", en ? "Base URL (…/v1 — the endpoint path is added for you; keep any ?api-version)" : "接口地址（填到 …/v1，路径会自动补全；可保留 ?api-version）", (
+                <input id="shunshi-llm-base" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://…/v1" spellCheck={false} className={`${inputCls} font-mono`} style={{ borderRadius: 6 }} />
+            ))}
+            <div className="grid gap-3 sm:grid-cols-2">
+                {field("shunshi-llm-protocol", en ? "API protocol" : "接口协议", (
+                    <select id="shunshi-llm-protocol" value={protocol} onChange={(e) => setProtocol(e.target.value as LlmConfig["protocol"])} className={inputCls} style={{ borderRadius: 6 }}>
+                        <option value="chat" className="text-black">Chat Completions · /chat/completions</option>
+                        <option value="responses" className="text-black">Responses · /responses</option>
+                    </select>
+                ))}
+                {field("shunshi-llm-auth", en ? "Authentication" : "认证方式", (
+                    <select id="shunshi-llm-auth" value={auth} onChange={(e) => setAuth(e.target.value as LlmConfig["auth"])} className={inputCls} style={{ borderRadius: 6 }}>
+                        <option value="bearer" className="text-black">Authorization: Bearer</option>
+                        <option value="api-key" className="text-black">api-key header (Azure)</option>
+                        <option value="none" className="text-black">{en ? "None" : "无"}</option>
+                    </select>
+                ))}
+            </div>
+            {field("shunshi-llm-model", en ? "Model" : "模型", (
+                <input id="shunshi-llm-model" value={model} onChange={(e) => setModel(e.target.value)} spellCheck={false}
+                    placeholder={en ? "model id or deployment name, as your provider lists it" : "模型 ID 或部署名称（按提供方文档）"} className={`${inputCls} font-mono`} style={{ borderRadius: 6 }} />
+            ))}
+            {auth !== "none" && field("shunshi-llm-key", en ? "API key" : "API 密钥", (
+                <input id="shunshi-llm-key" type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} className={`${inputCls} font-mono`} style={{ borderRadius: 6 }} />
+            ))}
+            <label className="flex items-center gap-2 text-xs text-white/70">
+                <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="accent-[var(--gold)]" />
+                {en ? "Remember on this device (otherwise forgotten when the tab closes)" : "在此设备上记住（否则关闭标签页即清除）"}
+            </label>
+            <button type="submit" className="bg-[var(--gold)] px-4 py-2 text-sm font-bold text-[var(--ink)] hover:brightness-110" style={{ borderRadius: 6 }}>
+                {en ? "Use this model" : "使用此模型"}
+            </button>
+            <p className="text-[11px] leading-relaxed text-white/45">
+                {en
+                    ? "Settings stay in this browser. Our server forwards each request to the HTTPS endpoint you set (private and internal addresses are refused), uses your key for that call only and never logs it. Interpretation quality depends on the model you choose."
+                    : "设置只保存在本浏览器。本站服务器把每次请求转发到您设定的 HTTPS 接口（拒绝内网与本机地址），密钥仅用于该次调用、不记录。解读质量取决于所选模型。"}
+            </p>
+            {msg && <p className="text-sm text-red-300" role="alert">{msg}</p>}
+        </form>
+    );
+}
+
 function AccessPanel({ access, en, onDone }: { access: ReturnType<typeof useAccess>; en: boolean; onDone: () => void }) {
     const st = access.status;
-    const [tab, setTab] = useState<"key" | "sub">(st?.subscription && !access.ownKey ? "sub" : "key");
+    const [tab, setTab] = useState<"key" | "sub">(st?.subscription && !access.ownKey && !access.llm ? "sub" : "key");
+    const [provider, setProvider] = useState<"anthropic" | "openai">(access.llm ? "openai" : "anthropic");
     const [key, setKey] = useState("");
     const [remember, setRemember] = useState(false);
     const [code, setCode] = useState("");
@@ -158,10 +281,22 @@ function AccessPanel({ access, en, onDone }: { access: ReturnType<typeof useAcce
     return (
         <div className="mt-5 border border-white/15 bg-white/5 p-4 sm:p-5" style={{ borderRadius: 8 }}>
             <div className="flex flex-wrap gap-2">
-                {tabBtn("key", en ? "Use my own API key" : "使用自己的 API 密钥")}
+                {tabBtn("key", en ? "Use my own API key / model" : "使用自己的 API 密钥 / 模型")}
                 {st?.subscription && tabBtn("sub", en ? "Subscribe · use our key" : "订阅 · 使用本站密钥")}
             </div>
-            {tab === "key" ? (
+            {tab === "key" && (
+                <div className="mt-4 flex flex-wrap gap-4 text-xs text-white/80" role="radiogroup" aria-label={en ? "Provider" : "模型提供方"}>
+                    {([["anthropic", en ? "Anthropic (Claude)" : "Anthropic（Claude）"], ["openai", en ? "OpenAI-compatible / custom LLM" : "OpenAI 协议 / 自定义模型"]] as const).map(([v, label]) => (
+                        <label key={v} className="flex items-center gap-2">
+                            <input type="radio" name="shunshi-provider" checked={provider === v} onChange={() => { setProvider(v); setMsg(null); }} className="accent-[var(--gold)]" />
+                            {label}
+                        </label>
+                    ))}
+                </div>
+            )}
+            {tab === "key" && provider === "openai" ? (
+                <LlmForm access={access} en={en} onDone={onDone} />
+            ) : tab === "key" ? (
                 <form className="mt-4 space-y-3" onSubmit={(e) => {
                     e.preventDefault();
                     const k = key.trim();
@@ -272,6 +407,7 @@ export function Interpretation({ request, castValues, throws, factors, round }: 
             if (!r.ok || !r.body) {
                 const j = await r.json().catch(() => null);
                 if (j?.code === "badkey") access.forgetKey();
+                if (typeof j?.code === "string" && j.code.startsWith("llm-")) setChoosing(true);
                 if (typeof j?.code === "string" && /^pass-(expired|revoked|invalid|malformed|disabled)$/.test(j.code)) access.forgetPass();
                 if (r.status === 401 || r.status === 402 || j?.code === "badkey") setChoosing(true);
                 throw new Error(j?.error ?? `HTTP ${r.status}`);
@@ -291,6 +427,7 @@ export function Interpretation({ request, castValues, throws, factors, round }: 
             if (cut !== -1) {
                 const code = acc.slice(cut + ERROR_MARK.length).trim();
                 if (code === "badkey") { access.forgetKey(); setChoosing(true); }
+                if (/^llm-(badkey|endpoint|blocked|rejected)$/.test(code)) setChoosing(true);
                 const e = ERRORS[code] ?? ERRORS.failed;
                 setError(en ? e.en : e.zh);
                 setStatus(cut > 0 ? "done" : "error");
@@ -307,7 +444,9 @@ export function Interpretation({ request, castValues, throws, factors, round }: 
 
     const busy = status === "loading" || status === "streaming";
     const expiry = access.passExpires ? new Date(access.passExpires * 1000).toISOString().slice(0, 10) : "";
-    const modeLabel = access.mode === "own-key"
+    const modeLabel = access.mode === "own-llm" && access.llm
+        ? `${access.llm.label.split(" (")[0]} · ${access.llm.model}`
+        : access.mode === "own-key"
         ? (en ? `Using your API key ····${access.ownKey.slice(-4)}` : `使用您的 API 密钥 ····${access.ownKey.slice(-4)}`)
         : access.mode === "pass" ? (en ? `Subscriber · until ${expiry}` : `订阅中 · 至 ${expiry}`)
         : access.mode === "free" ? (en ? `Free trial · ${access.status?.free}/hour` : `免费试用 · 每小时 ${access.status?.free} 次`)
@@ -343,6 +482,9 @@ export function Interpretation({ request, castValues, throws, factors, round }: 
                             <button type="button" onClick={() => setChoosing((v) => !v)} className="text-[var(--gold)] underline-offset-2 hover:underline">
                                 {modeLabel ? (en ? "Change" : "更改") : (en ? "API key or subscription" : "API 密钥或订阅")}
                             </button>
+                            {access.mode === "own-llm" && (
+                                <button type="button" onClick={access.forgetLlm} className="hover:text-white hover:underline">{en ? "Forget model" : "清除模型设置"}</button>
+                            )}
                             {access.mode === "own-key" && (
                                 <button type="button" onClick={access.forgetKey} className="hover:text-white hover:underline">{en ? "Forget key" : "清除密钥"}</button>
                             )}
@@ -357,8 +499,8 @@ export function Interpretation({ request, castValues, throws, factors, round }: 
                 )}
                 <p className="mt-4 max-w-measure text-[11px] leading-relaxed text-white/45">
                     {en
-                        ? "Sends your question and the derived reading (pillars, palaces, hexagrams, cups, scores) to Anthropic's Claude API. Your birth date, time and birthplace are not sent, and nothing is stored."
-                        : "将您的问题与推算结果（四柱、宫位、卦象、圣杯、各项分数）发送至 Anthropic Claude API；出生日期、时间与出生地不外传，亦不留存。"}
+                        ? `Sends your question and the derived reading (pillars, palaces, hexagrams, cups, scores) to ${access.mode === "own-llm" && access.llm ? access.llm.label.split(" (")[0] : "Anthropic's Claude API"}. Your birth date, time and birthplace are not sent, and nothing is stored.`
+                        : `将您的问题与推算结果（四柱、宫位、卦象、圣杯、各项分数）发送至${access.mode === "own-llm" && access.llm ? ` ${access.llm.label.split(" (")[0]} ` : " Anthropic Claude API"}；出生日期、时间与出生地不外传，亦不留存。`}
                 </p>
             </div>
 

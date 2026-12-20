@@ -47,6 +47,8 @@ assert.deepEqual(resolveAccess({ pass: 'SS1.x.y', client: 'a' }, cfg, NOW), { ok
 const noHouse = accessConfig({ SHUNSHI_PASS_SECRET: SECRET });
 assert.deepEqual(resolveAccess({ pass: code, client: 'a' }, noHouse, NOW), { ok: false, status: 402, code: 'nohouse' });
 assert.ok(resolveAccess({ ownKey: KEY, client: 'a' }, accessConfig({}), NOW).ok, 'own key works with nothing configured');
+const llmAccess = resolveAccess({ ownLlm: true, pass: 'garbage', client: 'a' }, accessConfig({}), NOW);
+assert.ok(llmAccess.ok && llmAccess.mode === 'own-llm' && llmAccess.apiKey === '', 'own LLM endpoint never gets the deployment key');
 
 // limits
 const limited = accessConfig({ ANTHROPIC_API_KEY: HOUSE, SHUNSHI_PASS_SECRET: SECRET, SHUNSHI_PASS_DAILY_LIMIT: '2', SHUNSHI_OWN_KEY_HOURLY_LIMIT: '2', SHUNSHI_INTERPRET_FREE_PER_HOUR: '1' });
@@ -65,9 +67,9 @@ assert.deepEqual(resolveAccess({ client: 'f' }, limited, NOW), { ok: false, stat
 
 // ── public status never leaks secrets ──
 const st = accessStatus(accessConfig({ ANTHROPIC_API_KEY: HOUSE, SHUNSHI_PASS_SECRET: SECRET, SHUNSHI_SUBSCRIBE_URL: 'https://buy.example.com/shunshi' }));
-assert.deepEqual(st, { ownKey: true, subscription: true, free: 0, subscribeUrl: 'https://buy.example.com/shunshi' });
+assert.deepEqual(st, { ownKey: true, customLlm: true, subscription: true, free: 0, subscribeUrl: 'https://buy.example.com/shunshi' });
 assert.ok(!JSON.stringify(st).includes(HOUSE) && !JSON.stringify(st).includes(SECRET));
 assert.equal(accessStatus(accessConfig({ ANTHROPIC_API_KEY: HOUSE, SHUNSHI_PASS_SECRET: SECRET, SHUNSHI_SUBSCRIBE_URL: 'javascript:alert(1)' })).subscribeUrl, null);
-assert.deepEqual(accessStatus(accessConfig({})), { ownKey: true, subscription: false, free: 0, subscribeUrl: null });
+assert.deepEqual(accessStatus(accessConfig({})), { ownKey: true, customLlm: true, subscription: false, free: 0, subscribeUrl: null });
 
 console.log('interpret-access: ok');
